@@ -346,6 +346,26 @@
     .send-btn-active i {
       color: #fff;
     }
+
+    /* ---- Contenteditable chat composer (prevents Chrome Android autofill bar) ---- */
+    #chat-input {
+      white-space: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      min-height: 1.5rem;
+      line-height: 1.5rem;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #chat-input::-webkit-scrollbar {
+      display: none;
+    }
+    #chat-input:empty::before {
+      content: attr(data-placeholder);
+      color: rgba(255, 255, 255, 0.7);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body class="text-white h-screen flex flex-col overflow-hidden bg-black/60 app-page" style="font-family: -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, Helvetica, Arial, sans-serif; height: 100dvh;">
@@ -444,7 +464,7 @@
 <!-- Message Input -->
 <div class="flex items-center gap-3">
 <div class="glass-effect flex-1 rounded-3xl flex items-center px-4 py-3 relative">
-<input readonly="" maxlength="2000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" class="bg-transparent border-none outline-none w-full min-w-0 text-white placeholder-white/70 focus:ring-0 p-0 pr-12 text-base" id="chat-input" placeholder="Message" type="text" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none">
+<div contenteditable="plaintext-only" role="textbox" aria-label="Message" aria-multiline="false" data-placeholder="Message" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" class="bg-transparent border-none outline-none w-full min-w-0 text-white focus:ring-0 p-0 pr-12 text-base" id="chat-input" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none"></div>
 <div class="flex items-center gap-3 absolute right-4">
 <!-- Image uploads are disabled in the chat composer for now. Keep the markup
      commented out (instead of deleted) so it can be restored later.
@@ -1731,26 +1751,56 @@
   }
 
   // ---- Input / send ----
-  // Keep the field `readonly` whenever unfocused and avoid a static `name`
-  // so browser autofill, form-history, and passkey bars do not attach.
+  // #chat-input is a contenteditable div (not an <input>/<textarea>) so
+  // mobile browsers (especially Chrome on Android) do not attach the
+  // password/credit-card/address keyboard accessory bar above the keyboard.
   if (input) {
-    input.setAttribute('name', 'msg_' + Math.random().toString(36).slice(2, 10));
-    var unlockInput = function () {
-      if (input.hasAttribute('readonly')) {
-        input.removeAttribute('readonly');
+    if (input.contentEditable !== 'plaintext-only') {
+      input.contentEditable = 'true';
+    }
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: function () {
+        return (input.textContent || '').replace(/\u00a0/g, ' ');
+      },
+      set: function (v) {
+        input.textContent = v == null ? '' : String(v);
       }
-    };
-    ['focus', 'touchstart', 'pointerdown', 'click'].forEach(function (evt) {
-      input.addEventListener(evt, unlockInput);
     });
-    input.addEventListener('blur', function () {
-      input.setAttribute('readonly', '');
+    input.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var raw = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+      var clean = raw.replace(/[\r\n]+/g, ' ');
+      var remaining = 2000 - (input.textContent || '').length;
+      if (remaining <= 0) return;
+      if (clean.length > remaining) clean = clean.slice(0, remaining);
+      if (document.queryCommandSupported && document.queryCommandSupported('insertText')) {
+        document.execCommand('insertText', false, clean);
+      } else {
+        input.textContent += clean;
+      }
     });
-  }
-  if (input) input.addEventListener('input', updateSendIcon);
-  if (input) {
+    input.addEventListener('input', function () {
+      if (input.innerHTML === '<br>') {
+        input.innerHTML = '';
+      } else if ((input.textContent || '').length > 2000) {
+        input.textContent = input.textContent.slice(0, 2000);
+        var range = document.createRange();
+        var sel = window.getSelection();
+        range.selectNodeContents(input);
+        range.collapse(false);
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+      updateSendIcon();
+    });
     input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') sendMessage();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendMessage();
+      }
     });
   }
   setupKeyboardDetection();
