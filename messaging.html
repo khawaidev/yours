@@ -349,9 +349,12 @@
 
     /* ---- Contenteditable chat composer (prevents Chrome Android autofill bar) ---- */
     #chat-input {
-      white-space: nowrap;
-      overflow-x: auto;
-      overflow-y: hidden;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      overflow-x: hidden;
+      overflow-y: auto;
+      max-height: 7.5rem;
       scrollbar-width: none;
       min-height: 1.5rem;
       line-height: 1.5rem;
@@ -462,9 +465,9 @@
       </button>
 </div>
 <!-- Message Input -->
-<div class="flex items-center gap-3">
-<div class="glass-effect flex-1 rounded-3xl flex items-center px-4 py-3 relative">
-<div contenteditable="plaintext-only" role="textbox" aria-label="Message" aria-multiline="false" data-placeholder="Message" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" class="bg-transparent border-none outline-none w-full min-w-0 text-white focus:ring-0 p-0 pr-12 text-base" id="chat-input" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none"></div>
+<div class="flex items-end gap-3">
+<div class="glass-effect flex-1 min-w-0 rounded-3xl flex items-center px-4 py-3 relative">
+<div contenteditable="plaintext-only" role="textbox" aria-label="Message" aria-multiline="true" data-placeholder="Message" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text" class="bg-transparent border-none outline-none w-full min-w-0 text-white focus:ring-0 p-0 pr-12 text-base" id="chat-input" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other" aria-autocomplete="none"></div>
 <div class="flex items-center gap-3 absolute right-4">
 <!-- Image uploads are disabled in the chat composer for now. Keep the markup
      commented out (instead of deleted) so it can be restored later.
@@ -1469,6 +1472,12 @@
   // too.
   function updateSendIcon() {
     var sendMode = viewportKeyboard || pendingImage;
+    if (sendBtn) {
+      sendBtn.style.display = viewportKeyboard ? 'none' : '';
+    }
+    if (input) {
+      input.classList.toggle('pr-12', !viewportKeyboard);
+    }
     sendIcon.className = 'fa-solid fa-paper-plane';
     sendIcon.style.fontSize = '1.05rem';
     if (sendMode) {
