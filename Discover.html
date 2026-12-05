@@ -584,6 +584,11 @@
     }
     if (wallet) wallet.style.display = 'flex';
     if (offer) offer.style.display = 'none';
+    if (API.getCachedWalletCredits) {
+      var cached = API.getCachedWalletCredits(user.id);
+      var el = document.getElementById('disc-balance');
+      if (cached != null && el) el.textContent = cached.toLocaleString();
+    }
     API.getWallet(user.id).then(function (res) {
       var el = document.getElementById('disc-balance');
       if (res && res.wallet && res.wallet.credits != null && el) {

@@ -399,39 +399,66 @@ Delete account
     }
   }
 
-  // ---- Profile row: render the signed-in user's name + avatar ----
+  // ---- Profile row: render the signed-in user's name + in-app profile icon ----
+  function avatarColorFor(seed) {
+    var palette = ['#FF5A36', '#BD0183', '#C5861C', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6'];
+    var h = 0;
+    for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return palette[h % palette.length];
+  }
   function applyProfile(p) {
     if (!p) return;
     var nameEl = document.getElementById('settings-profile-name');
     var imgEl = document.getElementById('settings-avatar-img');
     var fbEl = document.getElementById('settings-avatar-fallback');
-    if (p.displayName && nameEl) nameEl.textContent = p.displayName;
-    if (p.avatarUrl && imgEl) {
-      imgEl.src = p.avatarUrl;
+    var name = p.displayName && String(p.displayName).trim() ? String(p.displayName).trim() : '';
+    if (name && nameEl) nameEl.textContent = name;
+    var icon = p.profileIcon || p.profile_icon || null;
+    if (icon && /^usericon[1-5]$/.test(String(icon)) && imgEl) {
+      imgEl.src = 'Assets/profile-icons/' + encodeURIComponent(String(icon)) + '.png';
       imgEl.classList.remove('hidden');
       if (fbEl) fbEl.classList.add('hidden');
+    } else if (fbEl && name) {
+      if (imgEl) imgEl.classList.add('hidden');
+      fbEl.textContent = name.charAt(0).toUpperCase();
+      fbEl.style.color = '#ffffff';
+      if (fbEl.parentElement) fbEl.parentElement.style.backgroundColor = avatarColorFor(name);
+      fbEl.classList.remove('hidden');
     }
   }
   function loadProfile() {
     var meta = null;
     try {
       var cu = (window.YoursAPI && YoursAPI.getCurrentUser) ? YoursAPI.getCurrentUser() : null;
-      if (cu) meta = cu;
+      if (cu) meta = { displayName: cu.displayName || null, profileIcon: cu.profileIcon || null };
     } catch (e) {}
     if (!supabase) { applyProfile(meta); return; }
     supabase.auth.getUser().then(function (r) {
       var u = r.data && r.data.user;
       if (!u) return;
       var um = u.user_metadata || {};
-      applyProfile({ displayName: um.full_name || um.name || null, avatarUrl: um.avatar_url || um.picture || null });
-      // The DB profile may have a newer display name (edited from edit-profile).
+      applyProfile({ displayName: um.full_name || um.name || null });
+      // Load the in-app display name and profile_icon (never the email/OAuth avatar).
+      if (window.YoursAPI && YoursAPI.bootstrapProfile) {
+        YoursAPI.bootstrapProfile({
+          userId: u.id,
+          email: u.email || '',
+          displayName: um.full_name || um.name || '',
+        }).then(function (res) {
+          var prof = res && res.profile;
+          if (prof) {
+            applyProfile({ displayName: prof.display_name, profileIcon: prof.profile_icon });
+          }
+        }).catch(function () {});
+        return;
+      }
       supabase.from('profiles')
-        .select('display_name, avatar_url')
+        .select('display_name, profile_icon')
         .eq('id', u.id)
         .maybeSingle()
         .then(function (res) {
           if (res && res.data) {
-            applyProfile({ displayName: res.data.display_name, avatarUrl: res.data.avatar_url });
+            applyProfile({ displayName: res.data.display_name, profileIcon: res.data.profile_icon });
           }
         })
         .catch(function () {});

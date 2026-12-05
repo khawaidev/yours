@@ -584,6 +584,10 @@
       });
 
       var balEl = document.getElementById('chat-coin-balance');
+      if (balEl && window.YoursAPI && window.YoursAPI.getCachedWalletCredits) {
+        var cached = window.YoursAPI.getCachedWalletCredits(session.user.id);
+        if (cached != null) balEl.textContent = cached.toLocaleString();
+      }
       try {
         var walletRes = await window.YoursAPI.getWallet(session.user.id);
         if (walletRes && walletRes.wallet && walletRes.wallet.credits != null && balEl) {

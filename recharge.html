@@ -286,6 +286,11 @@
     // Live wallet balance (kept in sync with other pages).
     function refreshBalance() {
       if (!USER_ID) return;
+      var bal = document.getElementById('recharge-balance');
+      if (bal && YoursAPI.getCachedWalletCredits) {
+        var cached = YoursAPI.getCachedWalletCredits(USER_ID);
+        if (cached != null) bal.textContent = cached.toLocaleString();
+      }
       YoursAPI.getWallet(USER_ID).then(function (res) {
         var bal = document.getElementById('recharge-balance');
         if (res && res.wallet && res.wallet.credits != null && bal) {

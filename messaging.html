@@ -496,7 +496,7 @@
 <div class="flex items-center justify-between px-6 mb-6">
 <a href="recharge.html" class="bg-gray-800 rounded-full py-2 px-4 flex items-center space-x-2 active:scale-95 transition-transform" aria-label="Recharge">
 <img alt="Cash" class="w-4 h-4 object-contain" src="Assets/cash-coin.png">
-<span class="font-bold text-sm" id="gift-wallet-balance">50</span>
+<span class="font-bold text-sm" id="gift-wallet-balance">—</span>
 <i class="fa-solid fa-plus text-white text-xs"></i>
 </a>
 <h2 class="text-xl font-bold text-white absolute left-1/2 transform -translate-x-1/2">Gifts</h2>
@@ -1851,6 +1851,10 @@
   }
   function loadGiftSheetBalance() {
     if (!USER_ID || !window.YoursAPI || !YoursAPI.getWallet) return;
+    if (YoursAPI.getCachedWalletCredits) {
+      var cached = YoursAPI.getCachedWalletCredits(USER_ID);
+      if (cached != null) updateGiftBalance(cached);
+    }
     YoursAPI.getWallet(USER_ID).then(function (res) {
       if (res && res.wallet) updateGiftBalance(res.wallet.credits);
     }).catch(function () {});

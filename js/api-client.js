@@ -248,6 +248,12 @@ class YoursAPI {
     return this.request('/payments/verify', {
       method: 'POST',
       body: JSON.stringify({ userId, orderId, paymentId, signature, itemId }),
+    }).then(function (res) {
+      YoursAPI._bust('wallet_' + userId);
+      if (res && res.wallet && res.wallet.credits != null) {
+        YoursAPI.setCachedWalletCredits(userId, res.wallet.credits);
+      }
+      return res;
     });
   }
 
@@ -552,9 +558,36 @@ class YoursAPI {
   }
 
   // --- WALLET & CREDITS ---
+  static getCachedWalletCredits(userId) {
+    try {
+      const uid = userId || (YoursAPI.getCurrentUser() && YoursAPI.getCurrentUser().id);
+      if (!uid) return null;
+      const raw = localStorage.getItem('yours_wallet_credits_' + uid);
+      if (raw == null || raw === '') return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.floor(n) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  static setCachedWalletCredits(userId, credits) {
+    try {
+      if (!userId || credits == null) return;
+      const n = Number(credits);
+      if (!Number.isFinite(n)) return;
+      localStorage.setItem('yours_wallet_credits_' + userId, String(Math.floor(n)));
+    } catch (e) {}
+  }
+
   static getWallet(userId) {
     return this._cached('wallet_' + userId, 30 * 1000, function () {
-      return YoursAPI.request(`/wallet?userId=${encodeURIComponent(userId)}`);
+      return YoursAPI.request(`/wallet?userId=${encodeURIComponent(userId)}`).then(function (res) {
+        if (res && res.wallet && res.wallet.credits != null) {
+          YoursAPI.setCachedWalletCredits(userId, res.wallet.credits);
+        }
+        return res;
+      });
     });
   }
 
@@ -568,6 +601,9 @@ class YoursAPI {
       body: JSON.stringify({ userId, amount: Number(amount), description }),
     }).then(function (res) {
       YoursAPI._bust('wallet_' + userId);
+      if (res && res.wallet && res.wallet.credits != null) {
+        YoursAPI.setCachedWalletCredits(userId, res.wallet.credits);
+      }
       return res;
     });
   }
@@ -600,6 +636,9 @@ class YoursAPI {
     }).then(function (res) {
       // The reward credits change the wallet balance.
       YoursAPI._bust('wallet_' + userId);
+      if (res && res.wallet && res.wallet.credits != null) {
+        YoursAPI.setCachedWalletCredits(userId, res.wallet.credits);
+      }
       return res;
     });
   }

@@ -123,7 +123,7 @@
         <img alt="Yours" class="h-14 w-auto object-contain" src="https://pub-475cca0b7414418d866128a4b30dfd97.r2.dev/images/yours/file_000000003704823093c6cccb8ba71cd1.png">
         <a href="recharge.html" class="flex items-center gap-1 bg-surface-container-high px-3 py-1 rounded-full border border-outline-variant/20 active:scale-95 transition-transform" aria-label="Recharge">
             <img alt="Cash" class="w-4 h-4 object-contain" src="https://pub-475cca0b7414418d866128a4b30dfd97.r2.dev/images/yours/slazzer-preview-z0bt9.png">
-            <span class="font-label-md text-white" id="wallet-balance">1,250</span>
+            <span class="font-label-md text-white" id="wallet-balance">—</span>
             <span class="material-symbols-outlined text-white text-lg leading-none">add</span>
         </a>
     </div>
@@ -294,6 +294,12 @@
         }
       }).catch(function () {});
     }).catch(function () {});
+
+    // Immediately show the last-known cached balance so refresh never flashes a placeholder.
+    if (balanceEl && YoursAPI.getCachedWalletCredits) {
+      var cachedCredits = YoursAPI.getCachedWalletCredits(user.id);
+      if (cachedCredits != null) balanceEl.textContent = cachedCredits.toLocaleString();
+    }
 
     // Real love-token balance from the backend wallet endpoint.
     YoursAPI.getWallet(user.id).then(function (res) {
