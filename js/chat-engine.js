@@ -24,6 +24,53 @@
   };
   var CALL_FALLBACK = 'Stay right there… I\'m calling you. 📞';
   var ERROR_FALLBACK = "Something went wrong on my end — give me a moment and try again. 💕";
+  var PENDING_GEN_PREFIX = 'yours_pending_gen_';
+  var PENDING_GEN_TTL_MS = 3 * 60 * 1000;
+  var chatChannel = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') chatChannel = new BroadcastChannel('yours_chat_events');
+  } catch (e) { chatChannel = null; }
+
+  function pendingGenKey(userId, characterId) {
+    return PENDING_GEN_PREFIX + String(userId || '') + '_' + String(characterId || '');
+  }
+  function setPendingGen(userId, characterId, state) {
+    if (!userId || !characterId) return;
+    var payload = Object.assign({}, state, {
+      userId: userId,
+      characterId: characterId,
+      updatedAt: Date.now(),
+    });
+    try { localStorage.setItem(pendingGenKey(userId, characterId), JSON.stringify(payload)); } catch (e) {}
+    try { if (chatChannel) chatChannel.postMessage({ type: 'pending-gen', state: payload }); } catch (e) {}
+  }
+  function clearPendingGen(userId, characterId) {
+    if (!userId || !characterId) return;
+    try { localStorage.removeItem(pendingGenKey(userId, characterId)); } catch (e) {}
+    try { if (chatChannel) chatChannel.postMessage({ type: 'pending-gen-done', userId: userId, characterId: characterId }); } catch (e) {}
+  }
+  function listPendingGen(userId) {
+    var out = {};
+    if (!userId) return out;
+    var prefix = PENDING_GEN_PREFIX + String(userId) + '_';
+    var now = Date.now();
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(prefix) !== 0) continue;
+        var raw = localStorage.getItem(k);
+        if (!raw) continue;
+        var parsed = JSON.parse(raw);
+        if (!parsed || !parsed.characterId) continue;
+        if (now - (parsed.updatedAt || 0) > PENDING_GEN_TTL_MS) {
+          localStorage.removeItem(k);
+          continue;
+        }
+        out[parsed.characterId] = parsed;
+      }
+    } catch (e) {}
+    return out;
+  }
 
   function nowIso() { return new Date().toISOString(); }
   function pickFollowUp() {
@@ -252,6 +299,17 @@
     this.activePending[pendingMessage.id] = true;
     this.emit('render', await this.load());
     this.emit('typing', { mode: kind.toLowerCase(), pending: true });
+    setPendingGen(this.userId, this.character.id, {
+      conversationId: this.conversation.id,
+      character: this.character,
+      mode: kind.toLowerCase(),
+      stage: 'media',
+      request: request,
+      mediaId: pending.id,
+      pendingMessageId: pendingMessage.id,
+      followUp: (opts && opts.followUp) || null,
+      turnId: this.turnId,
+    });
 
     try {
       var blob, mimeType, transcript = null, provider = pending.provider;
@@ -381,6 +439,16 @@
       });
       this.emit('render', await this.load());
       this.emit('typing', { mode: 'typing' });
+      setPendingGen(this.userId, this.character.id, {
+        conversationId: this.conversation.id,
+        character: this.character,
+        mode: 'typing',
+        stage: 'respond',
+        text: text,
+        forceIntent: opts.forceIntent || null,
+        hasImageAttachment: !!attachment,
+        turnId: this.turnId,
+      });
 
       // Local RAG retrieval. Skip until the embedding model is warm so the
       // first message is never delayed by a model download.
@@ -443,6 +511,7 @@
           if (got && got.transcript) lastText = got.transcript;
         }
         this._backgroundMemory(text, result.reply || ack || lastText);
+        clearPendingGen(this.userId, this.character.id);
         this.sending = false;
         return result;
       }
@@ -455,12 +524,14 @@
           kind: 'text',
         });
       }
+      clearPendingGen(this.userId, this.character.id);
       this.emit('typing', null);
       this.emit('render', await this.load());
       this.sending = false;
       this._backgroundMemory(text, result.reply || '');
       return result;
     } catch (err) {
+      clearPendingGen(this.userId, this.character.id);
       console.error('[ChatEngine] send failed:', err);
       var detail = err && err.message ? err.message : String(err);
       var storageMsg = window.YoursStorage ? window.YoursStorage.describeError(err) : detail;
@@ -513,6 +584,129 @@
   ChatEngine.prototype.destroy = function () {
     this._destroyed = true;
     this.releaseUrls();
+  };
+
+  var activeResumes = {};
+  ChatEngine.listPending = listPendingGen;
+  ChatEngine.clearPending = clearPendingGen;
+  ChatEngine.resumeAllPending = async function (userId, onUpdate) {
+    if (!userId || !window.LocalStore || !window.YoursAPI) return;
+    var pendingMap = listPendingGen(userId);
+    var charIds = Object.keys(pendingMap);
+    for (var i = 0; i < charIds.length; i++) {
+      (async function (entry) {
+        var lockKey = userId + ':' + entry.characterId;
+        if (activeResumes[lockKey]) return;
+        activeResumes[lockKey] = true;
+        try {
+          if (typeof onUpdate === 'function') onUpdate(entry);
+          var conv = await window.LocalStore.ensureConversation(userId, entry.characterId, (entry.character && entry.character.name) || 'Character');
+          var eng = new ChatEngine({
+            userId: userId,
+            character: entry.character || { id: entry.characterId, name: 'Character' },
+            conversation: conv,
+          });
+          eng.turnId = entry.turnId || window.LocalStore.uuid();
+
+          if (entry.stage === 'respond') {
+            var history = await eng._history(16, eng.turnId);
+            var mediaMessages = await window.LocalStore.getMessages(conv.id, 60);
+            var hasPreviousMedia = mediaMessages.some(function (m) { return !!m.mediaId; });
+            var res = await window.YoursAPI.aiRespond({
+              userId: userId,
+              characterId: entry.characterId,
+              userMessage: { text: entry.text || '', image: null },
+              history: history,
+              memories: [],
+              semanticMemories: [],
+              forceIntent: entry.forceIntent || null,
+              hasPreviousMedia: hasPreviousMedia,
+            });
+            var intent = res.intent || 'TEXT';
+            var mediaRequests = Array.isArray(res.intents) ? res.intents : [];
+            if (intent === 'TEXT' || intent === 'MIXED' || intent === 'CLARIFICATION' || intent === 'VOICE_CALL') {
+              var replyText = intent === 'CLARIFICATION' ? (res.clarification || res.reply) : res.reply;
+              if (replyText) await eng._persistMessage({ role: 'character', content: replyText, kind: 'text' });
+            }
+            if (intent === 'IMAGE' || intent === 'VIDEO' || intent === 'VOICE' || mediaRequests.length) {
+              var pureMedia = intent === 'IMAGE' || intent === 'VIDEO' || intent === 'VOICE';
+              var ack = res.acknowledgement || (pureMedia && mediaRequests[0] ? eng._ackText(mediaRequests[0].type) : null);
+              if (ack) await eng._persistMessage({ role: 'character', content: ack, kind: 'text' });
+              if (typeof onUpdate === 'function' && mediaRequests[0]) {
+                onUpdate(Object.assign({}, entry, { mode: String(mediaRequests[0].type || 'image').toLowerCase() }));
+              }
+              for (var j = 0; j < mediaRequests.length; j++) {
+                await eng._generateMedia(mediaRequests[j], { followUp: res.followUp || null });
+              }
+            }
+            clearPendingGen(userId, entry.characterId);
+          } else if (entry.stage === 'media' && entry.request && entry.mediaId && entry.pendingMessageId) {
+            var kind = String(entry.request.type || 'IMAGE').toUpperCase();
+            var existingMedia = await window.LocalStore.getMedia(entry.mediaId);
+            if (existingMedia && existingMedia.status === 'completed') {
+              clearPendingGen(userId, entry.characterId);
+            } else {
+              var blob, mimeType, transcript = null;
+              if (kind === 'IMAGE' || kind === 'VIDEO') {
+                var payload = {
+                  userId: userId,
+                  characterId: entry.characterId,
+                  prompt: entry.request.prompt,
+                  usesPreviousMedia: !!entry.request.usesPreviousMedia,
+                };
+                var r = kind === 'IMAGE'
+                  ? await window.YoursAPI.aiGenerateImage(payload)
+                  : await window.YoursAPI.aiGenerateVideo(payload);
+                if (!r || !r.dataUrl) throw new Error('Generation returned no media');
+                mimeType = r.mimeType || (kind === 'IMAGE' ? 'image/jpeg' : 'video/mp4');
+                blob = dataUrlToBlob(r.dataUrl);
+              } else {
+                var hist = await eng._history(8, eng.turnId);
+                var voice = await window.YoursAPI.aiGenerateVoice({
+                  userId: userId,
+                  characterId: entry.characterId,
+                  prompt: entry.request.prompt,
+                  history: hist,
+                });
+                if (!voice || !voice.audioBase64) throw new Error('Voice generation returned no audio');
+                mimeType = voice.mimeType || 'audio/mpeg';
+                transcript = voice.transcript || null;
+                blob = base64ToBlob(voice.audioBase64, mimeType);
+              }
+              var stored = await window.OpfsStorage.save(entry.mediaId, blob, mimeType);
+              await window.LocalStore.updateMedia(entry.mediaId, {
+                status: 'completed',
+                mimeType: mimeType,
+                sizeBytes: blob.size,
+                storage: stored.storage,
+                path: stored.path,
+                ext: stored.ext,
+                transcript: transcript,
+                error: null,
+              });
+              await window.LocalStore.updateMessage(entry.pendingMessageId, {
+                status: 'sent',
+                mediaKind: kind.toLowerCase(),
+                content: transcript || '',
+                metadata: transcript ? { transcript: transcript } : null,
+              });
+              var followUp = (entry.followUp && String(entry.followUp).trim()) ? String(entry.followUp).trim() : pickFollowUp();
+              await eng._persistMessage({ role: 'character', content: followUp, kind: 'text' });
+              clearPendingGen(userId, entry.characterId);
+            }
+          } else {
+            clearPendingGen(userId, entry.characterId);
+          }
+          if (typeof onUpdate === 'function') onUpdate(Object.assign({}, entry, { done: true }));
+        } catch (err) {
+          console.warn('[ChatEngine] resumePending failed:', err);
+          clearPendingGen(userId, entry.characterId);
+          if (typeof onUpdate === 'function') onUpdate(Object.assign({}, entry, { done: true, error: err }));
+        } finally {
+          delete activeResumes[lockKey];
+        }
+      })(pendingMap[charIds[i]]);
+    }
   };
 
   window.ChatEngine = ChatEngine;

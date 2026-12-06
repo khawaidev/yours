@@ -1390,6 +1390,17 @@
       conversation: activeConversation,
       onEvent: handleChatEvent,
     });
+    if (window.ChatEngine && window.ChatEngine.resumeAllPending) {
+      window.ChatEngine.resumeAllPending(USER_ID, function (entry) {
+        if (!entry || entry.characterId !== CHARACTER.id) return;
+        if (entry.done) {
+          showTypingMode(null);
+          chatEngine.load().then(renderMessages).catch(function () {});
+        } else if (entry.mode === 'typing') {
+          showTypingMode('typing');
+        }
+      });
+    }
   }
 
   function handleChatEvent(type, payload) {

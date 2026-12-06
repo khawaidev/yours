@@ -16,6 +16,8 @@
     scale: 1,
     tx: 0,
     ty: 0,
+    rotation: 0,
+    pushedHistory: false,
     minScale: 1,
     maxScale: 8,
     dragging: false,
@@ -78,7 +80,7 @@
       '  <button class="mv-icon-btn" data-mv="zoomout" type="button" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus"></i></button>',
       '  <div class="mv-zoom-label" data-mv="zoomlabel">100%</div>',
       '  <button class="mv-icon-btn" data-mv="zoomin" type="button" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus"></i></button>',
-      '  <button class="mv-icon-btn" data-mv="reset" type="button" aria-label="Reset zoom"><i class="fa-solid fa-rotate-left"></i></button>',
+      '  <button class="mv-icon-btn" data-mv="reset" type="button" aria-label="Rotate left"><i class="fa-solid fa-rotate-left"></i></button>',
       '</div>'
     ].join('');
     document.body.appendChild(root);
@@ -103,7 +105,7 @@
     els.next.addEventListener('click', function () { navigate(1); });
     els.zoomin.addEventListener('click', function () { zoomBy(0.5); });
     els.zoomout.addEventListener('click', function () { zoomBy(-0.35); });
-    els.reset.addEventListener('click', resetZoom);
+    els.reset.addEventListener('click', rotateLeft);
     root.addEventListener('click', function (e) {
       // A drag that panned the image must not be treated as a background tap.
       if (state.moved) { state.moved = false; return; }
@@ -187,7 +189,10 @@
     var vh = window.innerHeight;
     var ivw = img.naturalWidth || img.width || vw;
     var ivh = img.naturalHeight || img.height || vh;
-    var fit = Math.min(vw / ivw, vh / ivh, 1);
+    var swapped = Math.abs(state.rotation % 180) === 90;
+    var targetW = swapped ? vh : vw;
+    var targetH = swapped ? vw : vh;
+    var fit = Math.min(targetW / ivw, targetH / ivh, 1);
     img.style.width = Math.round(ivw * fit) + 'px';
     img.style.height = Math.round(ivh * fit) + 'px';
     applyTransform();
@@ -197,6 +202,7 @@
     state.scale = 1;
     state.tx = 0;
     state.ty = 0;
+    state.rotation = 0;
     state.dragging = false;
     state.pinch = null;
     state.pointers = {};
@@ -206,9 +212,19 @@
   function applyTransform() {
     var media = els && els.stage.querySelector('.mv-media');
     if (!media || media.classList.contains('mv-video')) return;
-    media.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.scale + ')';
+    media.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.scale + ') rotate(' + state.rotation + 'deg)';
     els.stage.classList.toggle('mv-zoomed', state.scale > 1.01);
     els.zoomLabel.textContent = Math.round(state.scale * 100) + '%';
+  }
+
+  function rotateLeft() {
+    var media = els && els.stage.querySelector('.mv-media');
+    if (!media || media.classList.contains('mv-video')) return;
+    state.rotation = (state.rotation - 90) % 360;
+    state.tx = 0;
+    state.ty = 0;
+    state.scale = 1;
+    fitImage(media);
   }
 
   function clampPan() {
@@ -416,21 +432,37 @@
     render();
     root.classList.add('open');
     document.body.style.overflow = 'hidden';
+    try {
+      history.pushState({ yoursMediaViewer: true }, '');
+      state.pushedHistory = true;
+    } catch (e) { state.pushedHistory = false; }
     // Move focus to the close button for keyboard users.
     setTimeout(function () { try { els.close.focus(); } catch (e) {} }, 0);
   }
 
-  function close() {
-    if (!root) return;
+  function close(fromPopState) {
+    if (!root || !root.classList.contains('open')) return;
     root.classList.remove('open');
     document.body.style.overflow = '';
     els.stage.querySelectorAll('video').forEach(function (v) { try { v.pause(); } catch (e) {} });
     els.stage.querySelectorAll('.mv-media, .mv-error').forEach(function (n) { n.remove(); });
+    var shouldPop = state.pushedHistory && !fromPopState;
+    state.pushedHistory = false;
     var cb = state.onClose;
     state.items = [];
     state.onClose = null;
+    if (shouldPop) {
+      try { history.back(); } catch (e) {}
+    }
     if (typeof cb === 'function') { try { cb(); } catch (e) {} }
   }
+
+  window.addEventListener('popstate', function () {
+    if (root && root.classList.contains('open')) {
+      state.pushedHistory = false;
+      close(true);
+    }
+  });
 
   window.addEventListener('resize', function () {
     if (!root || !root.classList.contains('open')) return;

@@ -180,6 +180,20 @@
             filter: blur(4px);
             user-select: none;
         }
+        @keyframes chatShimmerText {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        .chat-shimmer {
+            display: inline-block;
+            background: linear-gradient(90deg, rgba(255,255,255,0.45) 25%, #ffffff 50%, rgba(255,255,255,0.45) 75%);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            animation: chatShimmerText 1.6s linear infinite;
+        }
     </style>
 </head>
 <body class="bg-background text-on-background antialiased pb-32 app-page">
@@ -306,6 +320,7 @@
 <script src="js/local-store.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/api-client.js"></script>
+<script src="js/chat-engine.js"></script>
 <script src="js/desktop-shell.js"></script>
 <script>
 (function () {
@@ -337,6 +352,16 @@
 
   var favoriteIds = {};
   var favoriteCharacters = [];
+  var pendingGenByChar = {};
+
+  function pendingLabel(c, entry) {
+    var first = ((c && c.name) || (entry && entry.character && entry.character.name) || 'Character').trim().split(/\s+/)[0] || 'Character';
+    var mode = entry && entry.mode;
+    if (mode === 'image') return first + ' is taking a picture…';
+    if (mode === 'video') return first + ' is recording a video…';
+    if (mode === 'voice') return first + ' is recording her voice…';
+    return first + ' is typing…';
+  }
 
   // "All" shows every character; "Favorites" shows characters added to Favorites.
   function isFavorite(c) {
@@ -414,7 +439,14 @@
       })[0] || null;
       var ts = (lastMsg && lastMsg.created_at) || conv.last_message_at;
       var isUser = lastMsg && lastMsg.sender_type === 'user';
-      var sub = lastMsg ? (isUser ? 'You: ' : '') + preview(lastMsg.content) : preview('');
+      var pending = c && c.id ? pendingGenByChar[c.id] : null;
+      var subHtml = '';
+      if (pending) {
+        subHtml = '<span class="chat-shimmer">' + esc(pendingLabel(c, pending)) + '</span>';
+      } else {
+        var subText = lastMsg ? (isUser ? 'You: ' : '') + previewForMessage(lastMsg) : preview('');
+        subHtml = esc(subText);
+      }
       var row = document.createElement('div');
       row.className = 'chat-row flex items-center gap-3 py-3 px-2 rounded-2xl hover:bg-surface-container transition-colors cursor-pointer relative';
       row.innerHTML =
@@ -422,7 +454,7 @@
         '<div class="flex-1 min-w-0" data-msg-btn="1"><div class="flex justify-between items-baseline mb-1">' +
         '<h3 class="font-label-md text-label-md text-white truncate pr-2">' + (c.name || 'Unknown') + '</h3>' +
         '<span class="font-label-sm text-label-sm text-white/40 shrink-0">' + timeAgo(ts) + '</span></div>' +
-        '<p class="font-body-md text-body-md text-white/70 truncate">' + sub + '</p></div>';
+        '<p class="font-body-md text-body-md text-white/70 truncate">' + subHtml + '</p></div>';
       row.addEventListener('click', function (e) {
         var avatar = e.target.closest('[data-avatar-btn="1"]');
         if (avatar) {
@@ -523,10 +555,17 @@
   // conversation yet (e.g. on a second device or before migration finishes).
   function previewForMessage(m) {
     if (!m) return '';
-    if (m.content) return m.content;
-    if (m.kind === 'image' || m.kind === 'video') return 'Media';
-    if (m.kind === 'voice') return 'Voice message';
-    return '';
+    var kind = m.kind || m.message_type || 'text';
+    if (m.status === 'generating') {
+      if (kind === 'image') return 'Taking a picture…';
+      if (kind === 'video') return 'Recording a video…';
+      if (kind === 'voice') return 'Recording her voice…';
+    }
+    if (kind === 'image') return 'Sent a photo';
+    if (kind === 'video') return 'Sent a video';
+    if (kind === 'voice') return 'Sent a voice message';
+    if (m.content) return preview(m.content);
+    return preview('');
   }
 
   async function loadLocalConversations(userId) {
@@ -560,7 +599,9 @@
           character_id: conv.characterId,
           character: ch,
           last_message: last ? [{
-            content: previewForMessage(last),
+            content: last.content || '',
+            kind: last.kind || (last.mediaKind || 'text'),
+            status: last.status || 'sent',
             created_at: last.createdAt,
             sender_type: last.role === 'user' ? 'user' : 'character',
           }] : [],
@@ -642,6 +683,52 @@
     } catch (e) {
       console.warn('load chats failed', e);
     }
+
+    if (window.ChatEngine && window.ChatEngine.listPending) {
+      pendingGenByChar = window.ChatEngine.listPending(session.user.id);
+    }
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        var ch = new BroadcastChannel('yours_chat_events');
+        ch.onmessage = async function (ev) {
+          var d = ev && ev.data;
+          if (!d) return;
+          if (d.type === 'pending-gen' && d.state && d.state.characterId) {
+            pendingGenByChar[d.state.characterId] = d.state;
+            render();
+          } else if (d.type === 'pending-gen-done' && d.characterId) {
+            delete pendingGenByChar[d.characterId];
+            var freshLocal = await loadLocalConversations(session.user.id);
+            if (freshLocal && freshLocal.length) {
+              var localMap = {};
+              freshLocal.forEach(function (lc) { if (lc.character_id) localMap[lc.character_id] = lc; });
+              allConversations = freshLocal.concat(allConversations.filter(function (c) { return c.character_id && !localMap[c.character_id]; }));
+              allConversations.sort(function (a, b) { return new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0); });
+            }
+            render();
+          }
+        };
+      }
+    } catch (e) {}
+    if (window.ChatEngine && window.ChatEngine.resumeAllPending) {
+      window.ChatEngine.resumeAllPending(session.user.id, async function (entry) {
+        if (!entry || !entry.characterId) return;
+        if (entry.done) {
+          delete pendingGenByChar[entry.characterId];
+          var freshLocal = await loadLocalConversations(session.user.id);
+          if (freshLocal && freshLocal.length) {
+            var localMap = {};
+            freshLocal.forEach(function (lc) { if (lc.character_id) localMap[lc.character_id] = lc; });
+            allConversations = freshLocal.concat(allConversations.filter(function (c) { return c.character_id && !localMap[c.character_id]; }));
+            allConversations.sort(function (a, b) { return new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0); });
+          }
+        } else {
+          pendingGenByChar[entry.characterId] = entry;
+        }
+        render();
+      });
+    }
+
     render();
   })();
 })();
