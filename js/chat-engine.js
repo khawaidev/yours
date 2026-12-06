@@ -286,6 +286,7 @@
       source: 'generated',
       provider: kind === 'VOICE' ? 'fish-audio' : 'deapi',
       prompt: request.prompt,
+      nsfw: !!request.nsfw,
     });
 
     var pendingMessage = await this._persistMessage({
@@ -319,11 +320,13 @@
           characterId: this.character.id,
           prompt: request.prompt,
           usesPreviousMedia: !!request.usesPreviousMedia,
+          nsfw: !!request.nsfw,
         };
         if (request.usesPreviousMedia) {
           try {
             var prev = await this._latestMediaOfKind(kind === 'IMAGE' ? 'image' : 'video');
             if (prev) {
+              payload.previousNsfw = !!prev.nsfw;
               var prevBlob = await window.OpfsStorage.getBlob(prev);
               if (prevBlob) payload.referenceImage = await blobToDataUrl(prevBlob);
             }
@@ -333,6 +336,7 @@
           ? await window.YoursAPI.aiGenerateImage(payload)
           : await window.YoursAPI.aiGenerateVideo(payload);
         if (!result || !result.dataUrl) throw new Error('Generation returned no media');
+        if (kind === 'IMAGE' && result.provider) provider = result.provider;
         mimeType = result.mimeType || (kind === 'IMAGE' ? 'image/jpeg' : 'video/mp4');
         blob = dataUrlToBlob(result.dataUrl);
       } else {
@@ -358,6 +362,8 @@
         path: stored.path,
         ext: stored.ext,
         transcript: transcript,
+        provider: provider,
+        nsfw: (kind === 'IMAGE' && result && typeof result.nsfw === 'boolean') ? result.nsfw : !!request.nsfw,
         error: null,
       });
       this._dropUrl(mediaId);
@@ -653,7 +659,14 @@
                   characterId: entry.characterId,
                   prompt: entry.request.prompt,
                   usesPreviousMedia: !!entry.request.usesPreviousMedia,
+                  nsfw: !!entry.request.nsfw,
                 };
+                if (entry.request.usesPreviousMedia) {
+                  try {
+                    var prevMedia = await eng._latestMediaOfKind(kind === 'IMAGE' ? 'image' : 'video');
+                    if (prevMedia) payload.previousNsfw = !!prevMedia.nsfw;
+                  } catch (e) {}
+                }
                 var r = kind === 'IMAGE'
                   ? await window.YoursAPI.aiGenerateImage(payload)
                   : await window.YoursAPI.aiGenerateVideo(payload);
@@ -682,6 +695,8 @@
                 path: stored.path,
                 ext: stored.ext,
                 transcript: transcript,
+                provider: (kind === 'IMAGE' && r && r.provider) ? r.provider : (kind === 'VOICE' ? 'fish-audio' : 'deapi'),
+                nsfw: (kind === 'IMAGE' && r && typeof r.nsfw === 'boolean') ? r.nsfw : !!entry.request.nsfw,
                 error: null,
               });
               await window.LocalStore.updateMessage(entry.pendingMessageId, {
