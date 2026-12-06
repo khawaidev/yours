@@ -13,6 +13,28 @@
 (function () {
   'use strict';
 
+  // Ensure solid black device status bar across all app pages (Android & iOS).
+  try {
+    var head = document.head || document.getElementsByTagName('head')[0];
+    if (head) {
+      var themeMeta = head.querySelector('meta[name="theme-color"]');
+      if (!themeMeta) {
+        themeMeta = document.createElement('meta');
+        themeMeta.name = 'theme-color';
+        head.appendChild(themeMeta);
+      }
+      themeMeta.content = '#000000';
+      var appleMeta = head.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      if (!appleMeta) {
+        appleMeta = document.createElement('meta');
+        appleMeta.name = 'apple-mobile-web-app-status-bar-style';
+        head.appendChild(appleMeta);
+      }
+      appleMeta.content = 'black';
+    }
+    document.documentElement.style.backgroundColor = '#000000';
+  } catch (e) {}
+
   function isInstalled() {
     if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
     if (window.matchMedia) {

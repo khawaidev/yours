@@ -10,9 +10,9 @@
 
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" name="viewport">
-<meta name="theme-color" content="#0e0e0e" id="theme-color-meta">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="description" content="Your conversations with AI characters on Yours.">
     <meta name="robots" content="noindex, nofollow">
 <title>Chat Interface</title>
@@ -25,17 +25,12 @@
 <link rel="dns-prefetch" href="https://yours-backend-e38m.onrender.com">
 <link rel="preconnect" href="https://dgbxcakkqrgrapwsvrol.supabase.co" crossorigin>
 <style data-purpose="custom-styles">
-    :root {
-      --chat-top-rgb: 14, 14, 14;
-      --chat-bottom-rgb: 14, 14, 14;
-    }
-
     html {
-      background: linear-gradient(180deg, rgb(var(--chat-top-rgb)) 0%, rgb(var(--chat-bottom-rgb)) 100%);
+      background: #000000;
     }
 
     body {
-      background: linear-gradient(180deg, rgb(var(--chat-top-rgb)) 0%, rgb(var(--chat-bottom-rgb)) 100%);
+      background: #000000;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       touch-action: manipulation; /* disables double-tap-to-zoom on mobile */
       -webkit-text-size-adjust: 100%;
@@ -79,7 +74,7 @@
     /* ---- Gap between UI and the top screen edge (safe-area aware) ---- */
     .chat-header {
       padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 1rem 0.5rem;
-      background: linear-gradient(180deg, rgba(var(--chat-top-rgb), 0.78) 0%, rgba(var(--chat-top-rgb), 0.42) 100%);
+      background: rgba(0, 0, 0, 0.72);
       -webkit-backdrop-filter: blur(7px);
       backdrop-filter: blur(7px);
       border-bottom-left-radius: 1.25rem;
@@ -113,7 +108,7 @@
     /* ---- Gap between UI and the bottom screen edge (safe-area aware) ---- */
     .chat-footer {
       padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-      background: linear-gradient(to top, rgba(var(--chat-bottom-rgb), 0.88) 0%, rgba(var(--chat-bottom-rgb), 0.45) 60%, transparent 100%);
+      background: linear-gradient(to top, #000000 0%, rgba(0, 0, 0, 0.7) 55%, transparent 100%);
     }
     #chat-area {
       padding-top: 0.85rem; /* breathing room below the header */
@@ -898,58 +893,6 @@
     if (ready.bg && ready.msgs) requestAnimationFrame(hideSkeleton);
   }
 
-  function sampleStripRgb(ctx, img, sy, sh) {
-    var w = 16, h = 8;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(img, 0, sy, img.naturalWidth, sh, 0, 0, w, h);
-    var data = ctx.getImageData(0, 0, w, h).data;
-    var r = 0, g = 0, b = 0, count = 0;
-    for (var i = 0; i < data.length; i += 4) {
-      r += data[i];
-      g += data[i + 1];
-      b += data[i + 2];
-      count++;
-    }
-    if (!count) return null;
-    return [Math.round(r / count), Math.round(g / count), Math.round(b / count)];
-  }
-
-  function rgbToHex(rgb) {
-    return '#' + rgb.map(function (v) {
-      var h = Math.max(0, Math.min(255, v)).toString(16);
-      return h.length < 2 ? '0' + h : h;
-    }).join('');
-  }
-
-  function syncEdgeColorsFromImage(url) {
-    if (!url) return;
-    var probe = new Image();
-    probe.crossOrigin = 'anonymous';
-    probe.onload = function () {
-      try {
-        if (!probe.naturalWidth || !probe.naturalHeight) return;
-        var canvas = document.createElement('canvas');
-        canvas.width = 16;
-        canvas.height = 8;
-        var ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return;
-        var stripH = Math.max(1, Math.floor(probe.naturalHeight * 0.15));
-        var topRgb = sampleStripRgb(ctx, probe, 0, stripH);
-        var botRgb = sampleStripRgb(ctx, probe, Math.max(0, probe.naturalHeight - stripH), stripH);
-        var rootStyle = document.documentElement.style;
-        if (topRgb) {
-          rootStyle.setProperty('--chat-top-rgb', topRgb.join(', '));
-          var meta = document.getElementById('theme-color-meta');
-          if (meta) meta.setAttribute('content', rgbToHex(topRgb));
-        }
-        if (botRgb) {
-          rootStyle.setProperty('--chat-bottom-rgb', botRgb.join(', '));
-        }
-      } catch (e) { /* CORS-tainted canvas: keep default dark fallback */ }
-    };
-    probe.src = url;
-  }
-
   function applyCharacter(c) {
     if (!c) return;
     CHARACTER.id = c.id || CHARACTER.id || null;
@@ -972,7 +915,6 @@
     if (bgUrl && bgUrl.indexOf('undefined') === -1) {
       var chatBg = document.querySelector('.chat-bg');
       if (chatBg) chatBg.style.backgroundImage = 'url(' + bgUrl + ')';
-      syncEdgeColorsFromImage(bgUrl);
       preloadBg(bgUrl, function () { markReady('bg'); });
     } else {
       markReady('bg');
