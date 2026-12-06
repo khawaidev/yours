@@ -172,18 +172,18 @@
 
     /* ---- Typing indicator ---- */
     .typing-indicator {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
-      /* Same horizontal inset as text bubbles (1rem) so the label sits
-         at the same distance from the bubble edges as message text. */
-      padding: 0.85rem 1rem;
+      justify-content: center;
+      padding: 0.75rem 1.05rem;
       font-size: 0.9rem;
       white-space: nowrap;
       width: fit-content;
-      max-width: 88%;
+      max-width: 78%;
+      box-sizing: border-box;
     }
     .typing-shimmer {
+      display: block;
       background: linear-gradient(90deg, rgba(255,255,255,0.45) 25%, #ffffff 50%, rgba(255,255,255,0.45) 75%);
       background-size: 200% 100%;
       -webkit-background-clip: text;
@@ -195,6 +195,15 @@
     @keyframes shimmerText {
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
+    }
+    @keyframes diagShimmer {
+      0% { background-position: 0% 0%; }
+      100% { background-position: 100% 100%; }
+    }
+    .media-diag-shimmer {
+      background: linear-gradient(135deg, rgba(22, 22, 22, 0.94) 0%, rgba(42, 42, 42, 0.94) 42%, rgba(72, 72, 72, 0.92) 50%, rgba(42, 42, 42, 0.94) 58%, rgba(22, 22, 22, 0.94) 100%);
+      background-size: 260% 260%;
+      animation: diagShimmer 1.6s ease-in-out infinite;
     }
 
     /* ---- Voice message bubble ----
@@ -1002,7 +1011,7 @@
     row.className = 'msg-row msg-row-ai';
     row.id = 'typing-row';
     var body = document.createElement('div');
-    body.className = 'flex items-start gap-2';
+    body.className = 'flex items-start gap-2 w-full';
     var bubble = document.createElement('div');
     bubble.className = 'msg-bubble msg-bubble-ai typing-indicator';
     var firstName = (CHARACTER.name || '').trim().split(/\s+/)[0] || 'Character';
@@ -1010,7 +1019,7 @@
       : (mode === 'video' ? (firstName + ' is recording a video')
       : (mode === 'voice' ? (firstName + ' is recording her voice') : (firstName + ' is typing')));
     bubble.innerHTML =
-      '<div class="typing-shimmer">' + label + '</div>';
+      '<span class="typing-shimmer">' + label + '</span>';
     body.appendChild(bubble);
     row.appendChild(body);
     chatArea.appendChild(row);
@@ -1275,16 +1284,59 @@
     var row = document.createElement('div');
     row.className = 'msg-row msg-row-ai';
     var body = document.createElement('div');
-    body.className = 'flex items-start gap-2';
+    body.className = 'flex items-start gap-2 w-full';
+    var firstName = (CHARACTER.name || '').trim().split(/\s+/)[0] || 'Character';
+
+    if (kind === 'voice') {
+      var voiceBubble = document.createElement('div');
+      voiceBubble.className = 'msg-bubble-ai voice-bubble media-diag-shimmer';
+
+      var player = document.createElement('div');
+      player.className = 'voice-player';
+      player.style.background = 'rgba(10, 10, 10, 0.58)';
+
+      var iconWrap = document.createElement('div');
+      iconWrap.className = 'voice-play-btn';
+      iconWrap.style.cssText = 'background:rgba(255,255,255,0.12);cursor:default;';
+      iconWrap.innerHTML = '<i class="fa-solid fa-microphone text-xs text-white/80"></i>';
+
+      var audioUi = document.createElement('div');
+      audioUi.className = 'voice-audio-ui';
+      audioUi.innerHTML =
+        '<span class="typing-shimmer text-xs font-medium mb-1">' + firstName + ' is recording her voice…</span>' +
+        '<div class="voice-progress"><div class="voice-progress-fill" style="width:40%;opacity:0.45;"></div></div>';
+
+      var dur = document.createElement('span');
+      dur.className = 'text-[11px] text-white/40 tabular-nums shrink-0';
+      dur.textContent = '--:--';
+
+      player.appendChild(iconWrap);
+      player.appendChild(audioUi);
+      player.appendChild(dur);
+      voiceBubble.appendChild(player);
+
+      var transcriptSkel = document.createElement('div');
+      transcriptSkel.style.cssText = 'height:0.65rem;width:62%;border-radius:9999px;background:rgba(255,255,255,0.1);margin:0 0.25rem 0.1rem;';
+      voiceBubble.appendChild(transcriptSkel);
+
+      body.appendChild(voiceBubble);
+      row.appendChild(body);
+      chatArea.appendChild(row);
+      scrollBottom();
+      return row;
+    }
+
     var bubble = document.createElement('div');
     bubble.className = 'msg-bubble msg-bubble-ai';
     bubble.style.cssText = 'padding:0;overflow:hidden;';
-    var firstName = (CHARACTER.name || '').trim().split(/\s+/)[0] || 'Character';
-    var label = kind === 'video' ? (firstName + ' is recording a video')
-      : (kind === 'voice' ? (firstName + ' is recording her voice') : (firstName + ' is taking picture'));
+    var label = kind === 'video' ? (firstName + ' is recording a video') : (firstName + ' is taking picture');
+    var iconCls = kind === 'video' ? 'fa-solid fa-video' : 'fa-regular fa-image';
     var wrap = document.createElement('div');
-    wrap.style.cssText = 'width:240px;height:180px;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,#1b1b1b,#262626,#1b1b1b);background-size:200% 100%;animation:skeletonShimmer 1.4s ease-in-out infinite;';
-    wrap.innerHTML = '<div class="typing-shimmer" style="font-size:.82rem;">' + label + '…</div>';
+    wrap.className = 'media-diag-shimmer';
+    wrap.style.cssText = 'width:240px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;';
+    wrap.innerHTML =
+      '<i class="' + iconCls + ' text-white/45 text-xl"></i>' +
+      '<span class="typing-shimmer" style="font-size:.82rem;">' + label + '…</span>';
     bubble.appendChild(wrap);
     body.appendChild(bubble);
     row.appendChild(body);
