@@ -46,18 +46,23 @@
       overscroll-behavior: none;
     }
 
-    /* Fixed full-viewport background layer (mobile-safe: background-attachment:fixed
-       isn't reliable on mobile and lets the image move/scale when the keyboard opens).
-       No placeholder image — it's set from the selected character once loaded. */
+    /* Fixed full-viewport background layer (mobile-safe: locked to initial/large
+       viewport height instead of `inset: 0` so opening the virtual keyboard with
+       interactive-widget=resizes-content never shrinks or shifts the image). */
     .chat-bg {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100lvh;
       z-index: 0;
       background-color: #0e0e0e;
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
       pointer-events: none;
+      transform: translate3d(0, 0, 0);
     }
 
     /* ---- Pre-render skeleton loading state ---- */
@@ -804,6 +809,35 @@
   var chatArea = document.getElementById('chat-area');
   var input = document.getElementById('chat-input');
   var sendBtn = document.getElementById('chat-send-btn');
+
+  // Lock .chat-bg to the full (non-keyboard) viewport height so opening the
+  // soft keyboard never shrinks, scales, or shifts the background image.
+  (function lockChatBackgroundSize() {
+    var chatBg = document.querySelector('.chat-bg');
+    if (!chatBg) return;
+    var lastW = window.innerWidth;
+    var lockedH = window.innerHeight;
+    function applyLock() {
+      chatBg.style.height = lockedH + 'px';
+    }
+    applyLock();
+    window.addEventListener('orientationchange', function () {
+      setTimeout(function () {
+        lastW = window.innerWidth;
+        lockedH = window.innerHeight;
+        applyLock();
+      }, 250);
+    });
+    window.addEventListener('resize', function () {
+      // Only update when width changes (e.g. desktop window resize / rotation),
+      // never on vertical-only resize caused by the virtual keyboard.
+      if (window.innerWidth !== lastW) {
+        lastW = window.innerWidth;
+        lockedH = window.innerHeight;
+        applyLock();
+      }
+    });
+  })();
   var sendIcon = document.getElementById('chat-send-icon');
   // Image uploads are disabled in the chat composer: the file input above is
   // commented out, so this lookup returns null and the upload handlers below
