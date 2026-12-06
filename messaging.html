@@ -1182,7 +1182,7 @@
     return row;
   }
 
-  // AI video bubble: inline player + expand-to-viewer.
+  // AI video bubble: tap to unblur, custom inline play/pause (no native controls), + expand-to-viewer.
   function addVideoMessage(videoUrl, mediaId) {
     var row = document.createElement('div');
     row.className = 'msg-row msg-row-ai';
@@ -1193,24 +1193,86 @@
     bubble.style.padding = '0';
     bubble.style.overflow = 'hidden';
     var wrap = document.createElement('div');
-    wrap.style.position = 'relative';
+    wrap.className = 'relative overflow-hidden';
+    wrap.style.cssText = 'position:relative;width:260px;max-width:100%;border-radius:0.9rem;background:#000;';
+
     var vid = document.createElement('video');
     vid.src = videoUrl;
-    vid.controls = true;
+    vid.controls = false;
     vid.playsInline = true;
-    vid.className = 'w-full';
-    vid.style.cssText = 'max-width:260px;max-height:320px;object-fit:cover;border-radius:0.9rem;display:block;background:#000;';
+    vid.setAttribute('playsinline', '');
+    vid.setAttribute('webkit-playsinline', '');
+    vid.preload = 'metadata';
+    vid.className = 'w-full transition-all duration-300';
+    vid.style.cssText = 'width:260px;max-width:100%;max-height:320px;object-fit:cover;display:block;background:#000;filter:blur(14px);transform:scale(1.05);';
     wrap.appendChild(vid);
+
+    var overlay = document.createElement('div');
+    overlay.className = 'absolute inset-0 flex items-center justify-center bg-black/30 cursor-pointer';
+    var hint = document.createElement('div');
+    hint.className = 'glass-effect rounded-full px-4 py-2 text-sm font-semibold text-white flex items-center gap-2';
+    hint.innerHTML = '<i class="fa-solid fa-eye"></i> Tap to unblur';
+    overlay.appendChild(hint);
+    wrap.appendChild(overlay);
+
+    var playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.setAttribute('aria-label', 'Play video');
+    playBtn.className = 'hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 backdrop-blur-sm text-white flex items-center justify-center border border-white/20 cursor-pointer transition-opacity active:scale-95';
+    playBtn.innerHTML = '<i class="fa-solid fa-play text-xs ml-0.5"></i>';
+    wrap.appendChild(playBtn);
+
     var expand = document.createElement('button');
     expand.type = 'button';
     expand.setAttribute('aria-label', 'Open video viewer');
-    expand.style.cssText = 'position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:9999px;border:0;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;';
+    expand.className = 'hidden';
+    expand.style.cssText = 'position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:9999px;border:0;background:rgba(0,0,0,.55);color:#fff;align-items:center;justify-content:center;cursor:pointer;z-index:2;';
     expand.innerHTML = '<i class="fa-solid fa-up-right-and-down-left-from-center text-xs"></i>';
     expand.addEventListener('click', function (e) {
       e.stopPropagation();
+      try { vid.pause(); } catch (err) {}
       openChatViewer(mediaId);
     });
     wrap.appendChild(expand);
+
+    var revealed = false;
+    function syncPlayBtn() {
+      if (!revealed) return;
+      if (vid.paused || vid.ended) {
+        playBtn.style.opacity = '1';
+        playBtn.innerHTML = '<i class="fa-solid fa-play text-xs ml-0.5"></i>';
+      } else {
+        playBtn.style.opacity = '0';
+      }
+    }
+    function togglePlay(e) {
+      if (e) e.stopPropagation();
+      if (!revealed) return;
+      if (vid.paused || vid.ended) {
+        vid.play().catch(function () {});
+      } else {
+        vid.pause();
+      }
+    }
+
+    overlay.addEventListener('click', function () {
+      if (!revealed) {
+        revealed = true;
+        vid.style.filter = 'none';
+        vid.style.transform = 'scale(1)';
+        overlay.style.display = 'none';
+        playBtn.classList.remove('hidden');
+        expand.classList.remove('hidden');
+        expand.style.display = 'flex';
+        syncPlayBtn();
+      }
+    });
+    playBtn.addEventListener('click', togglePlay);
+    vid.addEventListener('click', togglePlay);
+    vid.addEventListener('play', syncPlayBtn);
+    vid.addEventListener('pause', syncPlayBtn);
+    vid.addEventListener('ended', syncPlayBtn);
+
     bubble.appendChild(wrap);
     body.appendChild(bubble);
     row.appendChild(body);
@@ -1309,7 +1371,7 @@
     var iconCls = kind === 'video' ? 'fa-solid fa-video' : 'fa-regular fa-image';
     var wrap = document.createElement('div');
     wrap.className = 'media-diag-shimmer';
-    wrap.style.cssText = 'width:240px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;';
+    wrap.style.cssText = 'width:260px;height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;';
     wrap.innerHTML =
       '<i class="' + iconCls + ' text-white/45 text-xl"></i>' +
       '<span class="typing-shimmer" style="font-size:.82rem;">' + label + '…</span>';

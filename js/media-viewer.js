@@ -87,6 +87,7 @@
 
     els = {
       stage: root.querySelector('[data-mv="stage"]'),
+      tools: root.querySelector('.mv-tools'),
       count: root.querySelector('[data-mv="count"]'),
       hint: root.querySelector('[data-mv="hint"]'),
       zoomLabel: root.querySelector('[data-mv="zoomlabel"]'),
@@ -152,6 +153,7 @@
     els.stage.querySelectorAll('.mv-media, .mv-error').forEach(function (n) { n.remove(); });
     resetState();
     if (!item) return;
+    if (els.tools) els.tools.style.display = item.kind === 'video' ? 'none' : 'flex';
     if (item.kind === 'video') {
       var vid = document.createElement('video');
       vid.className = 'mv-media mv-video';
