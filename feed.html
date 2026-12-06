@@ -510,8 +510,8 @@
         '<div class="flex items-center space-x-4">' +
         '<img alt="' + escHtml(c.name) + ' Avatar" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src="' + escHtml(c.circular_profile_image_url) + '">' +
         '<div class="flex-grow flex items-center bg-white/10 backdrop-blur-md rounded-full p-1 space-x-1">' +
-        '<button aria-label="Start chat" class="flex-grow h-14 flex items-center justify-center space-x-2 px-4 rounded-full text-white font-bold text-sm cursor-pointer" id="feed-chat-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));">' +
-        '<i class="fa-solid fa-fire"></i><span>Start chat</span></button>' +
+        '<button aria-label="Start chat" class="flex-grow h-14 flex items-center justify-center space-x-2.5 px-4 rounded-full text-white font-bold text-base cursor-pointer" id="feed-chat-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));">' +
+        '<i class="fa-solid fa-fire text-lg"></i><span>Start chat</span></button>' +
         '<div class="w-px h-8 bg-white/20"></div>' +
         '<button aria-label="' + (isLiked ? 'Unlike this character' : 'Love this character') + '" aria-pressed="' + (isLiked ? 'true' : 'false') + '" class="w-14 h-14 shrink-0 flex items-center justify-center rounded-full text-white relative cursor-pointer transition-transform active:scale-95' + (isLiked ? ' ring-2 ring-white/80' : '') + '" id="feed-love-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));">' +
         '<span class="relative inline-flex items-center justify-center">' +
