@@ -311,8 +311,10 @@
         metadata: transcript ? { transcript: transcript } : null,
       });
 
-      // Persist a short follow-up so it survives refresh too.
-      var followUp = pickFollowUp();
+      // Persist a short AI-generated follow-up so it survives refresh too.
+      var followUp = (opts && opts.followUp && String(opts.followUp).trim())
+        ? String(opts.followUp).trim()
+        : pickFollowUp();
       await this._persistMessage({
         role: 'character',
         content: followUp,
@@ -435,8 +437,9 @@
         this.emit('render', await this.load());
 
         var lastText = '';
+        var mediaOpts = Object.assign({}, opts, { followUp: result.followUp || null });
         for (var i = 0; i < mediaRequests.length; i++) {
-          var got = await this._generateMedia(mediaRequests[i], opts);
+          var got = await this._generateMedia(mediaRequests[i], mediaOpts);
           if (got && got.transcript) lastText = got.transcript;
         }
         this._backgroundMemory(text, result.reply || ack || lastText);
