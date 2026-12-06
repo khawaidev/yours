@@ -425,7 +425,7 @@
 <!-- Spacer to push content to bottom -->
 <div class="flex-grow"></div>
 <!-- BEGIN: ProfileInfo -->
-<main class="pb-14" id="feed-info"><div class="mb-4"><h1 class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md" id="feed-name"></h1><p class="text-white/90 text-sm leading-snug drop-shadow-sm px-1 mt-1" id="feed-about"></p></div><div class="flex items-center space-x-4"><div class="relative w-16 h-16"><div class="feed-skeleton absolute inset-0 rounded-full" id="feed-skeleton-avatar" style="display:none;" aria-hidden="true"></div><img alt="" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src=""></div><div class="flex-grow flex items-center bg-white/10 backdrop-blur-md rounded-full p-1 space-x-1"><button aria-label="Start chat" class="flex-grow flex items-center justify-center space-x-2 py-3 px-4 rounded-full text-white font-bold text-sm cursor-pointer" id="feed-chat-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));"><i class="fa-solid fa-fire"></i><span class="">Start chat</span></button><div class="w-px h-8 bg-white/20"></div><button aria-label="Love this character" class="w-12 h-12 flex items-center justify-center rounded-full text-white" id="feed-love-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));"><i class="fa-solid fa-heart text-xl"></i></button></div></div></main>
+<main class="pb-14" id="feed-info"><div class="mb-4"><h1 class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md" id="feed-name"></h1><p class="text-white/90 text-sm leading-snug drop-shadow-sm px-1 mt-1" id="feed-about"></p></div><div class="flex items-center space-x-4"><div class="relative w-16 h-16"><div class="feed-skeleton absolute inset-0 rounded-full" id="feed-skeleton-avatar" style="display:none;" aria-hidden="true"></div><img alt="" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src=""></div><div class="flex-grow flex items-center bg-white/10 backdrop-blur-md rounded-full p-1 space-x-1"><button aria-label="Start chat" class="flex-grow flex items-center justify-center space-x-2 py-3 px-4 rounded-full text-white font-bold text-sm cursor-pointer" id="feed-chat-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));"><i class="fa-solid fa-fire"></i><span class="">Start chat</span></button><div class="w-px h-8 bg-white/20"></div><button aria-label="Love this character" class="w-14 h-14 shrink-0 flex items-center justify-center rounded-full text-white relative cursor-pointer transition-transform active:scale-95" id="feed-love-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));"><span class="relative inline-flex items-center justify-center"><i class="fa-solid fa-heart text-[34px] text-white drop-shadow-sm"></i><span id="feed-love-count" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold tracking-tight leading-none text-[#e11d48] pointer-events-none select-none -mt-0.5">1k</span></span></button></div></div></main>
 <!-- END: ProfileInfo -->
 </div>
 <!-- BEGIN: Bottom Navigation (icon-only pill) — blurred & locked for guests -->
@@ -788,6 +788,7 @@
         name: c.name + (c.age != null ? ', ' + c.age : ''),
         age: c.age != null ? c.age : null,
         about: c.about || '',
+        likes_count: c.likes_count != null ? c.likes_count : 1000,
         bg: (feed && feed.media_url) || c.circular_profile_image_url || '',
         avatar: c.circular_profile_image_url || ''
       };
@@ -878,7 +879,14 @@
       function commit() {
         if (bg) { bg.src = c.bg; bg.alt = c.name + ' photo'; }
         if (name) { name.textContent = c.name; }
-        if (about) about.textContent = c.about;
+        if (about) {
+          if (window.yoursRenderFeedAbout) window.yoursRenderFeedAbout(about, c.about || '');
+          else about.textContent = c.about || '';
+        }
+        var countEl = document.getElementById('feed-love-count');
+        if (countEl && window.yoursFormatLikesCount) {
+          countEl.textContent = window.yoursFormatLikesCount(c.likes_count);
+        }
         if (avatar) { avatar.src = c.avatar; avatar.alt = c.name + ' avatar'; }
         // Track the currently-shown character in a shape the messaging /
         // profile pages understand, and persist it across navigation.
@@ -1012,28 +1020,96 @@
       }, 1200);
     }
 
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+      });
+    }
+
+    window.yoursFormatLikesCount = function (val) {
+      var n = Math.min(100000000, Math.max(1000, Math.floor(Number(val) || 1000)));
+      if (n >= 100000000) return '100M';
+      if (n >= 10000000) return Math.floor(n / 1000000) + 'M';
+      if (n >= 1000000) return (Math.floor(n / 100000) / 10).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (n >= 100000) return Math.floor(n / 1000) + 'k';
+      return (Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'k';
+    };
+
+    window.yoursRenderFeedAbout = function (aboutEl, fullAbout) {
+      if (!aboutEl) return;
+      var text = String(fullAbout || '');
+      if (text.length <= 190) {
+        aboutEl.textContent = text;
+        return;
+      }
+      aboutEl.innerHTML = escHtml(text.slice(0, 190)) +
+        ' <button type="button" data-feed-more="1" class="inline text-white font-semibold underline decoration-white/60 cursor-pointer bg-transparent border-0 p-0">[..more]</button>';
+      var moreBtn = aboutEl.querySelector('[data-feed-more="1"]');
+      if (moreBtn) {
+        moreBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          aboutEl.textContent = text;
+        });
+      }
+    };
+
+    var LIKE_RATE_LIMIT_MAX = 25;
+    var LIKE_RATE_WINDOW_MS = 60 * 1000;
+    var likeActionTimestamps = [];
+    function canSendLikeRequest() {
+      var now = Date.now();
+      var cutoff = now - LIKE_RATE_WINDOW_MS;
+      likeActionTimestamps = likeActionTimestamps.filter(function (ts) { return ts > cutoff; });
+      if (likeActionTimestamps.length >= LIKE_RATE_LIMIT_MAX) return false;
+      likeActionTimestamps.push(now);
+      return true;
+    }
+
     var loveBtn = document.getElementById('feed-love-btn');
     if (loveBtn) {
-      loveBtn.addEventListener('click', function () {
-        spawnLoveHeart(loveBtn);
-        // Signed-in users: record the like in Supabase (saved_characters).
+      loveBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var cur = window.yoursCurrentCharacter ? window.yoursCurrentCharacter() : null;
+        var liked = [];
+        try { liked = JSON.parse(sessionStorage.getItem('yours_liked_ids') || '[]'); } catch (err) { liked = []; }
+        var isCurrentlyLiked = !!(cur && cur.id && liked.indexOf(cur.id) !== -1);
+        var nextLiked = !isCurrentlyLiked;
+
+        if (nextLiked) {
+          spawnLoveHeart(loveBtn);
+          if (cur) cur.likes_count = Math.min(100000000, Math.max(1000, (Number(cur.likes_count) || 1000) + 1));
+          if (cur && cur.id && liked.indexOf(cur.id) === -1) liked.push(cur.id);
+        } else {
+          if (cur) cur.likes_count = Math.min(100000000, Math.max(1000, (Number(cur.likes_count) || 1000) - 1));
+          if (cur && cur.id) liked = liked.filter(function (id) { return id !== cur.id; });
+        }
+
+        try { sessionStorage.setItem('yours_liked_ids', JSON.stringify(liked)); } catch (err) {}
+        loveBtn.classList.toggle('love-btn-liked', nextLiked);
+        loveBtn.classList.toggle('ring-2', nextLiked);
+        loveBtn.classList.toggle('ring-white/80', nextLiked);
+        loveBtn.setAttribute('aria-pressed', nextLiked ? 'true' : 'false');
+        var countEl = document.getElementById('feed-love-count');
+        if (countEl && cur) countEl.textContent = window.yoursFormatLikesCount(cur.likes_count);
+
+        // Signed-in users: record the like/unlike in Supabase (unless >25/min).
         if (!document.body.classList.contains('is-auth')) return;
         try {
           var me = (window.YoursAPI && YoursAPI.getCurrentUser) ? YoursAPI.getCurrentUser() : null;
-          var cur = window.yoursCurrentCharacter ? window.yoursCurrentCharacter() : null;
           if (me && me.id && cur && cur.id && String(cur.id).indexOf('guest-') !== 0) {
-            loveBtn.classList.add('love-btn-liked');
-            YoursAPI.saveCharacter(me.id, cur.id)
-              .then(function () {
-                try {
-                  var liked = JSON.parse(sessionStorage.getItem('yours_liked_ids') || '[]');
-                  if (liked.indexOf(cur.id) === -1) liked.push(cur.id);
-                  sessionStorage.setItem('yours_liked_ids', JSON.stringify(liked));
-                } catch (e) {}
-              })
-              .catch(function () { loveBtn.classList.remove('love-btn-liked'); });
+            if (!canSendLikeRequest()) return; // >25/min: frontend mock only
+            var req = nextLiked
+              ? YoursAPI.saveCharacter(me.id, cur.id)
+              : YoursAPI.unsaveCharacter(me.id, cur.id);
+            req.then(function (res) {
+              if (res && typeof res.likes_count === 'number') {
+                cur.likes_count = res.likes_count;
+                var el = document.getElementById('feed-love-count');
+                if (el) el.textContent = window.yoursFormatLikesCount(cur.likes_count);
+              }
+            }).catch(function () {});
           }
-        } catch (e) {}
+        } catch (err) {}
       });
     }
 
@@ -1216,7 +1292,7 @@
     // swipe between characters — or a revisit to this page — never re-queries
     // the server within the session. Session cache is instant, localStorage
     // copies with a 30 min TTL for navigations.
-    var FEED_CACHE_KEY = 'yours_feed_characters_v1';
+    var FEED_CACHE_KEY = 'yours_feed_characters_v2';
     var FEED_CACHE_TTL = 30 * 60 * 1000;
     function readFeedCache() {
       try {
@@ -1288,17 +1364,28 @@
         bgEl.src = bgUrl;
       }
       if (nameEl) { nameEl.textContent = c.name + ', ' + c.age; }
-      if (aboutEl) aboutEl.textContent = c.about || '';
+      if (aboutEl) {
+        if (window.yoursRenderFeedAbout) window.yoursRenderFeedAbout(aboutEl, c.about || '');
+        else aboutEl.textContent = c.about || '';
+      }
       if (avatarEl) avatarEl.src = c.circular_profile_image_url || '';
       avatarEl.alt = c.name + ' avatar';
       avatarEl.setAttribute('data-char-id', c.id);
       bgEl.setAttribute('data-char-id', c.id);
-      // Reflect whether this character is already liked by the user.
+      // Reflect whether this character is already liked by the user & show count.
       var likedBtn = document.getElementById('feed-love-btn');
+      var countEl = document.getElementById('feed-love-count');
+      if (countEl && window.yoursFormatLikesCount) {
+        countEl.textContent = window.yoursFormatLikesCount(c.likes_count);
+      }
       if (likedBtn) {
         var likedIds = [];
         try { likedIds = JSON.parse(sessionStorage.getItem('yours_liked_ids') || '[]'); } catch (e) {}
-        likedBtn.classList.toggle('love-btn-liked', likedIds.indexOf(c.id) !== -1);
+        var isLiked = likedIds.indexOf(c.id) !== -1;
+        likedBtn.classList.toggle('love-btn-liked', isLiked);
+        likedBtn.classList.toggle('ring-2', isLiked);
+        likedBtn.classList.toggle('ring-white/80', isLiked);
+        likedBtn.setAttribute('aria-pressed', isLiked ? 'true' : 'false');
       }
       // Persist the currently-shown character so messaging.html and
       // character-profile.html load the same avatar + backdrop.
@@ -1373,6 +1460,14 @@
     }
 
     async function load() {
+      try {
+        var me = (window.YoursAPI && YoursAPI.getCurrentUser) ? YoursAPI.getCurrentUser() : null;
+        if (me && me.id && window.YoursAPI && YoursAPI.getSavedCharacters) {
+          var savedRes = await YoursAPI.getSavedCharacters(me.id);
+          var savedIds = ((savedRes && savedRes.characters) || []).map(function (sc) { return sc && sc.id; }).filter(Boolean);
+          sessionStorage.setItem('yours_liked_ids', JSON.stringify(savedIds));
+        }
+      } catch (e) {}
       var cached = readFeedCache();
       if (cached && cached.length) {
         allChars = cached;
@@ -1383,7 +1478,7 @@
       if (window.feedSkeleton) window.feedSkeleton.show();
       var { data: chars, error } = await supabase
         .from('characters')
-        .select('id,name,age,about,gender,personality,message_style,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+        .select('id,name,age,about,gender,personality,message_style,art_style,voice_id,likes_count,updated_at,circular_profile_image_url,character_feeds(media_url,media_type)')
         .eq('is_active', true);
       if (error) {
         console.warn('feed load failed', error.message);
