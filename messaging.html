@@ -441,6 +441,7 @@
 <div class="hidden chat-dropdown" id="chat-dropdown">
 <button class="chat-dropdown-item" data-action="profile" type="button"><i class="fa-regular fa-user"></i><span id="menu-profile-label">&nbsp;'s profile</span></button>
 <button class="chat-dropdown-item" data-action="photos" type="button"><i class="fa-regular fa-images"></i><span id="menu-photos-label">&nbsp;'s Photos</span></button>
+<button class="chat-dropdown-item" data-action="favorite" type="button"><i class="fa-regular fa-star" id="menu-favorite-icon"></i><span id="menu-favorite-label">Add to Favorites</span></button>
 <button class="chat-dropdown-item" data-action="reset" type="button"><i class="fa-solid fa-rotate-right"></i><span>Reset chat session</span></button>
 </div>
 </div>
@@ -775,7 +776,6 @@
 <script src="js/api-client.js"></script>
 <script src="js/chat-engine.js"></script>
 <script src="js/migrate.js"></script>
-<script src="js/incoming-call.js"></script>
 <script src="js/desktop-shell.js"></script>
 <script>
 (function () {
@@ -1289,28 +1289,6 @@
     showTyping(mode);
   }
 
-  // ---- Incoming call (character-initiated) ----
-  function promptIncomingCall(info) {
-    if (!window.IncomingCallOverlay) return;
-    try { sessionStorage.removeItem('yours_last_call'); } catch (e) {}
-    window.IncomingCallOverlay.show({
-      character: CHARACTER,
-      onAccept: function () {
-        try {
-          sessionStorage.setItem('yours_current_character', JSON.stringify(CHARACTER));
-          // The local conversation id is not a Supabase UUID; calls API stores
-          // conversation_id as NULL so no FK is violated.
-          sessionStorage.removeItem('yours_conversation_id');
-          sessionStorage.setItem('yours_call_autostart', '1');
-        } catch (e) {}
-        window.location.href = 'call.html';
-      },
-      onDecline: function () {
-        showToast((CHARACTER.name || 'They') + ' will call another time.');
-      },
-    });
-  }
-
   function setupChatEngine() {
     chatEngine = new ChatEngine({
       userId: USER_ID,
@@ -1327,10 +1305,6 @@
       sending = !!payload;
       showTypingMode(payload && payload.mode);
       updateSendIcon();
-    } else if (type === 'incoming-call') {
-      sending = false;
-      updateSendIcon();
-      promptIncomingCall(payload || {});
     } else if (type === 'error') {
       var msg = payload && payload.message;
       if (msg && window.YoursStorage && /storage space/i.test(msg)) showToast(msg);
@@ -1356,6 +1330,7 @@
       })
       .then(function (ready) {
         if (!ready || !ready.ok) throw (ready && ready.error) || new Error('Local storage unavailable');
+        loadFavoriteStatus();
         return LocalStore.ensureConversation(USER_ID, characterId, CHARACTER.name);
       })
       .then(function (conv) {
@@ -1678,6 +1653,45 @@
     setTimeout(function () { t.remove(); }, 3500);
   }
 
+  var isFavorited = false;
+  function updateFavoriteMenuUI() {
+    var icon = document.getElementById('menu-favorite-icon');
+    var label = document.getElementById('menu-favorite-label');
+    if (icon) {
+      icon.className = isFavorited ? 'fa-solid fa-star text-yellow-400' : 'fa-regular fa-star';
+    }
+    if (label) {
+      label.textContent = isFavorited ? 'Remove from Favorites' : 'Add to Favorites';
+    }
+  }
+  function loadFavoriteStatus() {
+    if (!USER_ID || !CHARACTER || !CHARACTER.id || !window.YoursAPI || !YoursAPI.getFavoriteCharacters) return;
+    YoursAPI.getFavoriteCharacters(USER_ID).then(function (res) {
+      var ids = (res && res.favoriteIds) || [];
+      isFavorited = ids.indexOf(CHARACTER.id) !== -1;
+      updateFavoriteMenuUI();
+    }).catch(function () {});
+  }
+  function toggleFavorite() {
+    if (!USER_ID || !CHARACTER || !CHARACTER.id || !window.YoursAPI) {
+      showToast('Please sign in to save favorites.');
+      return;
+    }
+    var next = !isFavorited;
+    isFavorited = next;
+    updateFavoriteMenuUI();
+    var req = next
+      ? YoursAPI.favoriteCharacter(USER_ID, CHARACTER.id)
+      : YoursAPI.unfavoriteCharacter(USER_ID, CHARACTER.id);
+    req.then(function () {
+      showToast(next ? ((CHARACTER.name || 'Character') + ' added to Favorites') : ((CHARACTER.name || 'Character') + ' removed from Favorites'));
+    }).catch(function () {
+      isFavorited = !next;
+      updateFavoriteMenuUI();
+      showToast('Could not update Favorites. Try again.');
+    });
+  }
+
   if (menuBtn && dropdown) {
     menuBtn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1697,6 +1711,8 @@
         window.location.href = 'character-profile.html';
       } else if (action === 'photos') {
         openAlbum();
+      } else if (action === 'favorite') {
+        toggleFavorite();
       } else if (action === 'reset') {
         openResetModal();
       }

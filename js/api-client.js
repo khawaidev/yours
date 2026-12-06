@@ -383,6 +383,8 @@ class YoursAPI {
   }
 
   static async saveCharacter(userId, characterId) {
+    this._bust('saved_' + userId);
+    this._bust('characters');
     return this.request(`/characters/${characterId}/save`, {
       method: 'POST',
       body: JSON.stringify({ userId }),
@@ -390,6 +392,8 @@ class YoursAPI {
   }
 
   static async unsaveCharacter(userId, characterId) {
+    this._bust('saved_' + userId);
+    this._bust('characters');
     return this.request(`/characters/${characterId}/save`, {
       method: 'DELETE',
       body: JSON.stringify({ userId }),
@@ -399,6 +403,28 @@ class YoursAPI {
   static getSavedCharacters(userId) {
     return this._cached('saved_' + userId, 3 * 60 * 1000, function () {
       return YoursAPI.request(`/characters/saved?userId=${encodeURIComponent(userId)}`);
+    }, true);
+  }
+
+  static async favoriteCharacter(userId, characterId) {
+    this._bust('favorites_' + userId);
+    return this.request(`/characters/${characterId}/favorite`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  static async unfavoriteCharacter(userId, characterId) {
+    this._bust('favorites_' + userId);
+    return this.request(`/characters/${characterId}/favorite`, {
+      method: 'DELETE',
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  static getFavoriteCharacters(userId) {
+    return this._cached('favorites_' + userId, 3 * 60 * 1000, function () {
+      return YoursAPI.request(`/characters/favorites?userId=${encodeURIComponent(userId)}`);
     }, true);
   }
 

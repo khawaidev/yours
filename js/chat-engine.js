@@ -414,7 +414,7 @@
       var mediaRequests = result.intents || [];
       var persistedText = false;
 
-      if (intent === 'TEXT' || intent === 'MIXED' || intent === 'CLARIFICATION') {
+      if (intent === 'TEXT' || intent === 'MIXED' || intent === 'CLARIFICATION' || intent === 'VOICE_CALL') {
         var replyText = intent === 'CLARIFICATION'
           ? (result.clarification || result.reply)
           : result.reply;
@@ -422,30 +422,6 @@
           await this._persistMessage({ role: 'character', content: replyText, kind: 'text' });
           persistedText = true;
         }
-        // The classifier can propose a call without forcing the VOICE_CALL
-        // intent (e.g. strong emotion during a text turn).
-        if (result.call && result.call.trigger) {
-          if (await this._callAllowed(result.call.trigger)) {
-            this.emit('incoming-call', {
-              trigger: result.call.trigger,
-              reason: result.call.reason || '',
-            });
-          }
-        }
-      }
-
-      if (intent === 'VOICE_CALL') {
-        var callLine = result.reply || CALL_FALLBACK;
-        await this._persistMessage({ role: 'character', content: callLine, kind: 'text' });
-        this.emit('typing', null);
-        this.emit('render', await this.load());
-        var trigger = (result.call && result.call.trigger) || 'explicit';
-        if (await this._callAllowed(trigger)) {
-          this.emit('incoming-call', { trigger: trigger, reason: (result.call && result.call.reason) || '' });
-        }
-        this.sending = false;
-        this._backgroundMemory(text, callLine);
-        return result;
       }
 
       if (intent === 'IMAGE' || intent === 'VIDEO' || intent === 'VOICE' || mediaRequests.length) {

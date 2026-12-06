@@ -332,11 +332,12 @@
     });
   }
 
-  // "All" shows every character; "Favorites" shows the ones the user has sent
-  // a gift to / leveled up with (persisted per-user charisma).
+  var favoriteIds = {};
+  var favoriteCharacters = [];
+
+  // "All" shows every character; "Favorites" shows characters added to Favorites.
   function isFavorite(c) {
-    if (!c.charisma) return false;
-    return c.charisma.some(function (row) { return row.level > 0; });
+    return !!(c && c.id && favoriteIds[c.id]);
   }
 
   function openChat(c) {
@@ -376,7 +377,19 @@
 
   function render() {
     var q = (searchInput.value || '').trim().toLowerCase();
-    var visible = allConversations.filter(function (conv) {
+    var sourceList = allConversations.slice();
+    if (activePill === 'favorites') {
+      var seenCharIds = {};
+      sourceList.forEach(function (conv) {
+        if (conv.character && conv.character.id) seenCharIds[conv.character.id] = true;
+      });
+      favoriteCharacters.forEach(function (fc) {
+        if (fc && fc.id && !seenCharIds[fc.id]) {
+          sourceList.push({ character_id: fc.id, character: fc, last_message: [], last_message_at: null });
+        }
+      });
+    }
+    var visible = sourceList.filter(function (conv) {
       var c = conv.character || {};
       if (activePill === 'favorites' && !isFavorite(c)) return false;
       if (c.gender === 'men') return false;
@@ -595,6 +608,19 @@
         }
       } catch (e) {
         console.warn('load wallet balance failed', e);
+      }
+
+      try {
+        if (window.YoursAPI && window.YoursAPI.getFavoriteCharacters) {
+          var favRes = await window.YoursAPI.getFavoriteCharacters(session.user.id);
+          favoriteIds = {};
+          favoriteCharacters = (favRes && favRes.characters) || [];
+          ((favRes && favRes.favoriteIds) || []).forEach(function (fid) {
+            if (fid) favoriteIds[fid] = true;
+          });
+        }
+      } catch (e) {
+        console.warn('load favorite characters failed', e);
       }
 
       var ids = allConversations.map(function (c) { return c.character_id; }).filter(Boolean);

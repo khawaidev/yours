@@ -445,6 +445,36 @@
       });
     }
 
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+      });
+    }
+
+    function formatLikesCount(val) {
+      var n = Math.min(100000000, Math.max(1000, Math.floor(Number(val) || 1000)));
+      if (n >= 100000000) return '100M';
+      if (n >= 10000000) return Math.floor(n / 1000000) + 'M';
+      if (n >= 1000000) return (Math.floor(n / 100000) / 10).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (n >= 100000) return Math.floor(n / 1000) + 'k';
+      return (Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'k';
+    }
+
+    var likedCharacterIds = {};
+    var currentUserId = null;
+    var LIKE_RATE_LIMIT_MAX = 25;
+    var LIKE_RATE_WINDOW_MS = 60 * 1000;
+    var likeActionTimestamps = [];
+
+    function canSendLikeRequest() {
+      var now = Date.now();
+      var cutoff = now - LIKE_RATE_WINDOW_MS;
+      likeActionTimestamps = likeActionTimestamps.filter(function (ts) { return ts > cutoff; });
+      if (likeActionTimestamps.length >= LIKE_RATE_LIMIT_MAX) return false;
+      likeActionTimestamps.push(now);
+      return true;
+    }
+
     // Paints every part of the card in one synchronous pass so the feed
     // media, name, age, about and profile picture always describe the same
     // character.
@@ -463,17 +493,28 @@
         bgImg.src = bgUrl;
       }
 
+      var fullAbout = String(c.about || '');
+      var aboutHtml = fullAbout.length > 190
+        ? escHtml(fullAbout.slice(0, 190)) + ' <button type="button" id="feed-about-more" class="inline text-white font-semibold underline decoration-white/60 cursor-pointer bg-transparent border-0 p-0">[..more]</button>'
+        : escHtml(fullAbout);
+
+      var isLiked = !!likedCharacterIds[c.id];
+      var likesText = formatLikesCount(c.likes_count);
+
       profileEl.innerHTML =
-        '<div class="mb-4"><h1 class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md">' + c.name + ', ' + c.age + '</h1>' +
-        '<p class="text-white/90 text-sm leading-snug drop-shadow-sm px-1 mt-1">' + (c.about || '') + '</p></div>' +
+        '<div class="mb-4"><h1 class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md">' + escHtml(c.name) + ', ' + escHtml(c.age) + '</h1>' +
+        '<p id="feed-about-text" class="text-white/90 text-sm leading-snug drop-shadow-sm px-1 mt-1">' + aboutHtml + '</p></div>' +
         '<div class="flex items-center space-x-4">' +
-        '<img alt="' + c.name + ' Avatar" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src="' + c.circular_profile_image_url + '">' +
+        '<img alt="' + escHtml(c.name) + ' Avatar" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src="' + escHtml(c.circular_profile_image_url) + '">' +
         '<div class="flex-grow flex items-center bg-white/10 backdrop-blur-md rounded-full p-1 space-x-1">' +
         '<button aria-label="Start chat" class="flex-grow flex items-center justify-center space-x-2 py-3 px-4 rounded-full text-white font-bold text-sm cursor-pointer" id="feed-chat-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));">' +
         '<i class="fa-solid fa-fire"></i><span>Start chat</span></button>' +
         '<div class="w-px h-8 bg-white/20"></div>' +
-        '<button aria-label="Love this character" class="w-12 h-12 flex items-center justify-center rounded-full text-white" id="feed-love-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));">' +
-        '<i class="fa-solid fa-heart text-xl"></i></button></div></div>';
+        '<button aria-label="' + (isLiked ? 'Unlike this character' : 'Love this character') + '" aria-pressed="' + (isLiked ? 'true' : 'false') + '" class="w-14 h-14 shrink-0 flex items-center justify-center rounded-full text-white relative cursor-pointer transition-transform active:scale-95' + (isLiked ? ' ring-2 ring-white/80' : '') + '" id="feed-love-btn" style="background: linear-gradient(to right bottom, rgb(195, 36, 76), rgb(240, 42, 83), rgb(255, 62, 134));">' +
+        '<span class="relative inline-flex items-center justify-center">' +
+        '<i class="fa-solid fa-heart text-[34px] text-white drop-shadow-sm"></i>' +
+        '<span id="feed-love-count" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold tracking-tight leading-none text-[#e11d48] pointer-events-none select-none -mt-0.5">' + escHtml(likesText) + '</span>' +
+        '</span></button></div></div>';
 
       wire();
     }
@@ -543,6 +584,15 @@
     }
 
     function wire() {
+      var moreBtn = document.getElementById('feed-about-more');
+      var aboutEl = document.getElementById('feed-about-text');
+      if (moreBtn && aboutEl) {
+        moreBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var c = characters[current];
+          if (c) aboutEl.textContent = c.about || '';
+        });
+      }
       var avatar = document.getElementById('feed-avatar');
       if (avatar) avatar.addEventListener('click', function () {
         sessionStorage.setItem('yours_current_character', JSON.stringify(characters[current]));
@@ -554,8 +604,44 @@
         window.location.href = 'messaging.html';
       });
       var loveBtn = document.getElementById('feed-love-btn');
-      if (loveBtn) loveBtn.addEventListener('click', function () {
-        if (window.spawnLoveHeart) spawnLoveHeart(loveBtn);
+      if (loveBtn) loveBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var c = characters[current];
+        if (!c || !c.id) return;
+        var wasLiked = !!likedCharacterIds[c.id];
+        var nextLiked = !wasLiked;
+        if (nextLiked) {
+          likedCharacterIds[c.id] = true;
+          c.likes_count = Math.min(100000000, Math.max(1000, (Number(c.likes_count) || 1000) + 1));
+          if (window.spawnLoveHeart) spawnLoveHeart(loveBtn);
+        } else {
+          delete likedCharacterIds[c.id];
+          c.likes_count = Math.min(100000000, Math.max(1000, (Number(c.likes_count) || 1000) - 1));
+        }
+        loveBtn.setAttribute('aria-pressed', nextLiked ? 'true' : 'false');
+        loveBtn.setAttribute('aria-label', nextLiked ? 'Unlike this character' : 'Love this character');
+        loveBtn.classList.toggle('ring-2', nextLiked);
+        loveBtn.classList.toggle('ring-white/80', nextLiked);
+        var countEl = document.getElementById('feed-love-count');
+        if (countEl) countEl.textContent = formatLikesCount(c.likes_count);
+
+        if (!currentUserId || !window.YoursAPI) return;
+        if (!canSendLikeRequest()) {
+          // Exceeded 25 like/dislike requests per minute: mock in frontend only.
+          return;
+        }
+        var req = nextLiked
+          ? YoursAPI.saveCharacter(currentUserId, c.id)
+          : YoursAPI.unsaveCharacter(currentUserId, c.id);
+        req.then(function (res) {
+          if (res && typeof res.likes_count === 'number') {
+            c.likes_count = res.likes_count;
+            var el = document.getElementById('feed-love-count');
+            if (el) el.textContent = formatLikesCount(c.likes_count);
+          }
+        }).catch(function (err) {
+          console.warn('like toggle failed', err);
+        });
       });
     }
 
@@ -591,6 +677,16 @@
     async function init() {
       var session = (await supabase.auth.getSession()).data.session;
       if (!session) { window.location.href = 'auth.html'; return; }
+      currentUserId = session.user && session.user.id ? session.user.id : null;
+
+      if (currentUserId && window.YoursAPI && YoursAPI.getSavedCharacters) {
+        try {
+          var savedRes = await YoursAPI.getSavedCharacters(currentUserId);
+          ((savedRes && savedRes.characters) || []).forEach(function (sc) {
+            if (sc && sc.id) likedCharacterIds[sc.id] = true;
+          });
+        } catch (e) { console.warn('getSavedCharacters failed', e); }
+      }
 
       // Pull all public characters (same source as Discover)
       var chars = null;
@@ -619,7 +715,29 @@
         try { sessionStorage.setItem(VIEWED_CACHE_KEY, JSON.stringify(viewedCache)); } catch (e) {}
       }
 
+      var FEED_FILTERS_KEY = 'yours_feed_filters';
       var activeFilters = { age: 'any', style: 'any' };
+      try {
+        var savedFilters = JSON.parse(localStorage.getItem(FEED_FILTERS_KEY) || 'null');
+        if (savedFilters && typeof savedFilters === 'object') {
+          if (savedFilters.age) activeFilters.age = savedFilters.age;
+          if (savedFilters.style) activeFilters.style = savedFilters.style;
+        }
+      } catch (e) {}
+
+      function syncFilterButtons() {
+        ['age', 'style'].forEach(function (key) {
+          var val = activeFilters[key];
+          document.querySelectorAll('.feed-filter-opt[data-filter="' + key + '"]').forEach(function (b) {
+            var isSel = b.getAttribute('data-value') === val;
+            b.classList.toggle('bg-[#e11d48]', isSel);
+            b.classList.toggle('bg-white/10', !isSel);
+            b.classList.toggle('text-white', isSel);
+            b.classList.toggle('text-white/70', !isSel);
+          });
+        });
+      }
+      syncFilterButtons();
       var filterModal = document.getElementById('feed-filter-modal');
       var filterBtn = document.getElementById('feed-filter-btn');
       var filterClose = document.getElementById('feed-filter-close');
@@ -666,13 +784,8 @@
           var key = btn.getAttribute('data-filter');
           var val = btn.getAttribute('data-value');
           activeFilters[key] = val;
-          document.querySelectorAll('.feed-filter-opt[data-filter="' + key + '"]').forEach(function (b) {
-            var isSel = b.getAttribute('data-value') === val;
-            b.classList.toggle('bg-[#e11d48]', isSel);
-            b.classList.toggle('bg-white/10', !isSel);
-            b.classList.toggle('text-white', isSel);
-            b.classList.toggle('text-white/70', !isSel);
-          });
+          try { localStorage.setItem(FEED_FILTERS_KEY, JSON.stringify(activeFilters)); } catch (e) {}
+          syncFilterButtons();
           applyFilters();
         });
       });

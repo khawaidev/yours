@@ -159,6 +159,7 @@
       <span class="text-xs text-app-secondary font-medium">Rec:</span>
       <button class="filter-btn active" data-filter="recommendation" data-value="foryou">For you</button>
       <button class="filter-btn" data-filter="recommendation" data-value="popular">Popular</button>
+      <button class="filter-btn" data-filter="recommendation" data-value="liked">Liked</button>
       <button class="filter-btn" data-filter="recommendation" data-value="newest">Newest</button>
       <button class="filter-btn" data-filter="recommendation" data-value="following">Following</button>
     </div>
@@ -413,6 +414,9 @@
       p.classList.toggle('hidden', p.getAttribute('data-panel') !== name);
     });
     if (name === 'liked') loadLiked();
+    else if (name === 'foryou' || name === 'popular' || name === 'realistic' || name === 'anime') {
+      tabRenderer(name, name + '-grid')();
+    }
   }
 
   tabs.forEach(function (t) {
@@ -462,6 +466,8 @@
         showPanel = panelName === 'foryou';
       } else if (recommendation === 'popular') {
         showPanel = panelName === 'popular';
+      } else if (recommendation === 'liked') {
+        showPanel = panelName === 'liked';
       } else if (recommendation === 'newest') {
         showPanel = panelName === 'foryou';
       } else if (recommendation === 'following') {
@@ -471,9 +477,14 @@
       p.classList.toggle('hidden', !showPanel);
     });
 
+    if (recommendation === 'liked') {
+      loadLiked();
+      return;
+    }
+
     // Load characters with filters
     getAllChars().then(function (list) {
-      var filtered = list;
+      var filtered = recommendation === 'foryou' ? filterAndSortForYou(list) : list.slice();
 
       // Apply gender filter
       if (gender !== 'everyone') {
@@ -510,12 +521,10 @@
 
       // Apply recommendation sorting/filtering
       if (recommendation === 'popular') {
-        filtered.sort(function (a, b) {
-          return (b.likes_count || 0) - (a.likes_count || 0);
-        });
+        filtered = sortByPopular(filtered);
       } else if (recommendation === 'newest') {
         filtered.sort(function (a, b) {
-          return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+          return charUpdatedTs(b) - charUpdatedTs(a);
         });
       }
 
@@ -526,6 +535,48 @@
       if (gridEl) {
         renderInto(gridEl, filtered, false);
       }
+    });
+  }
+
+  // ---- Shared sorting & feed-filter helpers ----
+  function charLikes(c) {
+    return Math.max(1000, Number(c && c.likes_count) || 1000);
+  }
+  function charUpdatedTs(c) {
+    return new Date((c && (c.updated_at || c.created_at)) || 0).getTime() || 0;
+  }
+  function sortByPopular(list) {
+    return (list || []).slice().sort(function (a, b) {
+      var diff = charLikes(b) - charLikes(a);
+      if (diff !== 0) return diff;
+      return charUpdatedTs(b) - charUpdatedTs(a);
+    });
+  }
+  function getFeedFilters() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem('yours_feed_filters') || 'null');
+      if (parsed && typeof parsed === 'object') {
+        return { age: parsed.age || 'any', style: parsed.style || 'any' };
+      }
+    } catch (e) {}
+    return { age: 'any', style: 'any' };
+  }
+  function filterAndSortForYou(list) {
+    var ff = getFeedFilters();
+    var out = (list || []).filter(function (c) {
+      if (ff.age !== 'any') {
+        var charAge = parseInt(c.age, 10) || 0;
+        if (ff.age === 'young' && !(charAge < 30)) return false;
+        if (ff.age === 'mature' && !(charAge >= 30)) return false;
+      }
+      if (ff.style !== 'any') {
+        var charStyle = (c.art_style || '').toLowerCase();
+        if (charStyle !== ff.style) return false;
+      }
+      return true;
+    });
+    return out.sort(function (a, b) {
+      return charUpdatedTs(b) - charUpdatedTs(a);
     });
   }
 
@@ -540,7 +591,7 @@
     }).catch(function () { return []; });
   }
 
-  // ---- Search: filter the currently visible panel ----
+  // ---- Search: filter the currently visible panel, most popular on top ----
   var search = document.getElementById('discover-search');
   if (search) {
     search.addEventListener('input', function () {
@@ -555,17 +606,21 @@
         return;
       }
       getAllChars().then(function (list) {
-        var filtered = list.filter(function (c) {
+        var filtered = sortByPopular(list.filter(function (c) {
           return ((c.name || '') + ' ' + (c.about || '') + ' ' + (c.description || '')).toLowerCase().indexOf(q) !== -1;
-        });
+        }));
         var currentTab = isDesktop() ? activeFilters.recommendation : activeTab;
         var gridId = currentTab === 'liked' ? 'liked-grid' : 
                      currentTab === 'foryou' ? 'foryou-grid' : 
                      currentTab === 'popular' ? 'popular-grid' : 
                      currentTab === 'realistic' ? 'realistic-grid' : 
                      currentTab === 'anime' ? 'anime-grid' : 'foryou-grid';
+        if (gridId === 'liked-grid' && likedEmpty) likedEmpty.classList.add('hidden');
         var el = document.getElementById(gridId);
-        if (el) renderInto(el, filtered, false);
+        if (el) {
+          el.classList.remove('hidden');
+          renderInto(el, filtered, false);
+        }
       });
     });
   }
@@ -627,24 +682,15 @@
     });
   }
 
-  // ---- Other tabs: shared character list (cached per session) ----
-  var allCharsCache = null;
-  function getAllChars() {
-    if (allCharsCache) return Promise.resolve(allCharsCache);
-    if (!API) return Promise.resolve([]);
-    return API.getPublicCharacters().then(function (res) {
-      allCharsCache = (res && res.characters) || [];
-      return allCharsCache;
-    }).catch(function () { return []; });
-  }
-
   function tabRenderer(name, elId) {
     return function () {
       var el = document.getElementById(elId);
       getAllChars().then(function (list) {
         var out = list;
-        if (name === 'realistic') out = list.filter(function (c) { return c.art_style === 'realistic'; });
-        if (name === 'anime') out = list.filter(function (c) { return c.art_style === 'anime'; });
+        if (name === 'foryou') out = filterAndSortForYou(list);
+        else if (name === 'popular') out = sortByPopular(list);
+        else if (name === 'realistic') out = list.filter(function (c) { return (c.art_style || '').toLowerCase() === 'realistic'; });
+        else if (name === 'anime') out = list.filter(function (c) { return (c.art_style || '').toLowerCase() === 'anime'; });
         renderInto(el, out, false);
       });
     };
@@ -656,15 +702,11 @@
     applyDesktopFilters();
   } else {
     // Mobile: show tabs, activate default tab
-    var foryouEl = document.getElementById('foryou-grid');
-    getAllChars().then(function (list) { renderInto(foryouEl, list, false); });
-
     document.querySelectorAll('[data-panel]').forEach(function (p) {
       var name = p.getAttribute('data-panel');
       if (name === 'foryou' || name === 'popular' || name === 'realistic' || name === 'anime') {
         var gridId = name + '-grid';
-        var el = document.getElementById(gridId);
-        getAllChars().then(function () { tabRenderer(name, gridId)(); });
+        tabRenderer(name, gridId)();
       }
     });
 
