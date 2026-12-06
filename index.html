@@ -444,39 +444,6 @@
 <img src="Assets/user-1.png" alt="Profile" class="w-6 h-6 object-contain">
 </a>
 </nav>
-<!-- BEGIN: Swipe Guide Overlay -->
-<div aria-label="Swipe guide" id="swipe-guide" class="fixed inset-0 z-[60] flex items-center justify-center" role="dialog">
-<div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-guide-dismiss=""></div>
-<div class="relative z-10 mx-6 w-full max-w-[340px] rounded-3xl border border-white/10 bg-[#1e1e1e]/95 p-8 text-center shadow-2xl">
-<!-- Step 1: Swipe Right -->
-<div class="guide-step guide-active" data-guide-step="0">
-<div class="guide-stage">
-<div class="guide-trail guide-trail-right"></div>
-<i class="fa-solid fa-chevron-right guide-chevron guide-chevron-right"></i>
-<i class="fa-solid fa-hand-point-right guide-hand guide-hand-right"></i>
-</div>
-<h3 class="mt-5 text-lg font-bold text-white">Swipe right</h3>
-<p class="mt-2 text-sm leading-relaxed text-white/70">To discover more characters like this one</p>
-</div>
-<!-- Step 2: Swipe Left -->
-<div class="guide-step" data-guide-step="1">
-<div class="guide-stage">
-<div class="guide-trail guide-trail-left"></div>
-<i class="fa-solid fa-chevron-left guide-chevron guide-chevron-left"></i>
-<i class="fa-solid fa-hand-point-left guide-hand guide-hand-left"></i>
-</div>
-<h3 class="mt-5 text-lg font-bold text-white">Swipe left</h3>
-<p class="mt-2 text-sm leading-relaxed text-white/70">To discover a different variety of characters</p>
-</div>
-<!-- Progress Dots -->
-<div class="mt-6 flex items-center justify-center gap-2">
-<span class="guide-dot guide-dot-active"></span>
-<span class="guide-dot"></span>
-</div>
-<button class="mt-6 w-full rounded-full bg-white py-3 text-sm font-bold text-black transition-all hover:bg-gray-100 active:scale-95" id="guide-gotit" type="button">Got it</button>
-</div>
-</div>
-<!-- END: Swipe Guide Overlay -->
 <!-- BEGIN: Guest Sign-up Popup -->
 <div aria-label="Sign up to discover more" class="fixed inset-0 z-[70] hidden items-center justify-center" id="guest-signup-popup" role="dialog">
 <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-popup-dismiss=""></div>
@@ -702,48 +669,6 @@
     }
 
     resolveMode();
-  })();
-</script>
-<script>
-  (function () {
-    // Swipe guide: cycles through the 3 hand-gesture steps, dismissible.
-    var guide = document.getElementById('swipe-guide');
-    if (!guide) return;
-    var steps = guide.querySelectorAll('.guide-step');
-    var dots = guide.querySelectorAll('.guide-dot');
-    var current = 0;
-    var timer = null;
-
-    function showStep(i) {
-      steps.forEach(function (s, idx) { s.classList.toggle('guide-active', idx === i); });
-      dots.forEach(function (d, idx) { d.classList.toggle('guide-dot-active', idx === i); });
-    }
-
-    function dismiss() {
-      if (timer) clearInterval(timer);
-      guide.classList.add('guide-hidden');
-      setTimeout(function () {
-        if (guide.parentNode) guide.parentNode.removeChild(guide);
-      }, 450);
-    }
-
-    // Auto-advance the steps so users see both hand gestures, then auto-dismiss
-    // once the last step has been shown so guests can start swiping.
-    function advance() {
-      if (current >= steps.length - 1) {
-        clearInterval(timer);
-        setTimeout(dismiss, 1600);
-        return;
-      }
-      current = current + 1;
-      showStep(current);
-    }
-    timer = setInterval(advance, 3000);
-
-    // Dismiss on "Got it" or by tapping the backdrop.
-    guide.addEventListener('click', function (e) {
-      if (e.target.closest('#guide-gotit') || e.target.closest('[data-guide-dismiss]')) dismiss();
-    });
   })();
 </script>
 <script>
