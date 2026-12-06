@@ -156,7 +156,7 @@
 </div>
 <!-- Annual Button -->
 <div class="w-full mb-4 relative">
-<span id="annual-badge" class="absolute -top-2.5 right-4 bg-primary text-white text-[11px] font-extrabold px-3 py-1 rounded-full border-2 border-white z-10 shadow-[0_2px_8px_0_rgba(255,92,53,0.45)]">33.3% OFF + 1 month free</span>
+<span id="annual-badge" class="absolute -top-2.5 right-4 bg-primary text-white text-[11px] font-extrabold px-3 py-1 rounded-full border-2 border-white z-10 shadow-[0_2px_8px_0_rgba(255,92,53,0.45)]">28% OFF + 3 months free</span>
 <button class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-4 px-6 rounded-full flex items-center justify-center gap-2.5 transition-all active:scale-95 shadow-[0_4px_14px_0_rgba(255,92,53,0.39)] cursor-pointer" id="premium-subscribe-annual-btn" type="button">
 <span class="flex flex-col items-center">
 <span id="subscribe-price-annual-btn" class="text-[17px]">Subscribe annually</span>
@@ -204,11 +204,11 @@
     // without waiting on the network. The backend is asked for the current
     // published price only when the visitor taps a purchase button.
     var LOCAL_PRICING = {
-      US: { region: 'US', premium_price: 9.99, premium_annual_price: 79.99, premium_annual_monthly_price: 6.67, premium_save_percent: 33.3, premium_free_months: 1, currency: 'USD', currency_symbol: '$' },
+      US: { region: 'US', premium_price: 6.99, premium_annual_price: 59.99, premium_annual_monthly_price: 5.00, premium_save_percent: 28, premium_free_months: 3, currency: 'USD', currency_symbol: '$' },
       CA: { region: 'CA', premium_price: 12.99, premium_annual_price: 104.99, premium_annual_monthly_price: 8.75, premium_save_percent: 32.7, premium_free_months: 1, currency: 'CAD', currency_symbol: 'C$' },
       GB: { region: 'GB', premium_price: 8.99, premium_annual_price: 71.99, premium_annual_monthly_price: 6.0, premium_save_percent: 33.3, premium_free_months: 1, currency: 'GBP', currency_symbol: '£' },
       AU: { region: 'AU', premium_price: 14.99, premium_annual_price: 119.99, premium_annual_monthly_price: 10.0, premium_save_percent: 33.3, premium_free_months: 1, currency: 'AUD', currency_symbol: 'A$' },
-      IN: { region: 'IN', premium_price: 399, premium_annual_price: 3199, premium_annual_monthly_price: 266, premium_save_percent: 33.3, premium_free_months: 1, currency: 'INR', currency_symbol: '₹' },
+      IN: { region: 'IN', premium_price: 299, premium_annual_price: 2699, premium_annual_monthly_price: 224.92, premium_save_percent: 28, premium_free_months: 3, currency: 'INR', currency_symbol: '₹' },
       BR: { region: 'BR', premium_price: 29.9, premium_annual_price: 239.9, premium_annual_monthly_price: 19.99, premium_save_percent: 33.3, premium_free_months: 1, currency: 'BRL', currency_symbol: 'R$' },
       MX: { region: 'MX', premium_price: 129, premium_annual_price: 1029, premium_annual_monthly_price: 85.75, premium_save_percent: 33.5, premium_free_months: 1, currency: 'MXN', currency_symbol: 'MX$' },
       PH: { region: 'PH', premium_price: 299, premium_annual_price: 2399, premium_annual_monthly_price: 199.92, premium_save_percent: 33.1, premium_free_months: 1, currency: 'PHP', currency_symbol: '₱' },
@@ -216,7 +216,7 @@
       TR: { region: 'TR', premium_price: 249, premium_annual_price: 1999, premium_annual_monthly_price: 166.58, premium_save_percent: 33.1, premium_free_months: 1, currency: 'TRY', currency_symbol: '₺' },
       ZA: { region: 'ZA', premium_price: 199, premium_annual_price: 1599, premium_annual_monthly_price: 133.25, premium_save_percent: 33.0, premium_free_months: 1, currency: 'ZAR', currency_symbol: 'R' },
     };
-    var PRICING_CACHE_PREFIX = 'yours_pricing_v1_';
+    var PRICING_CACHE_PREFIX = 'yours_pricing_v2_';
     var PRICING_CACHE_TTL = 24 * 60 * 60 * 1000; // 24h
 
     function normalizeCountry(code) {
@@ -289,8 +289,10 @@
         ? Number(p.premium_annual_monthly_price)
         : Math.round(annual / 12 * 100) / 100;
 
-      var annualText = Number.isInteger(annual) ? String(annual) : String(Math.round(annual * 100) / 100);
-      var monthlyText = Number.isInteger(monthlyEquiv) ? String(monthlyEquiv) : String(Math.round(monthlyEquiv * 100) / 100);
+      var annualText = Number.isInteger(annual) ? String(annual) : (Math.round(annual * 100) / 100).toFixed(2);
+      var monthlyText = p.currency === 'USD'
+        ? (Math.round(monthlyEquiv * 100) / 100).toFixed(2)
+        : (Number.isInteger(monthlyEquiv) ? String(monthlyEquiv) : (Math.round(monthlyEquiv * 100) / 100).toFixed(2));
       var priceSpan = document.getElementById('subscribe-price-annual-btn');
       if (priceSpan) priceSpan.textContent = p.currency_symbol + monthlyText + '/month, billed ' + p.currency_symbol + annualText + '/yr';
       var subSpan = document.getElementById('subscribe-price-annual-sub');

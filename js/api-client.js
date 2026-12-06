@@ -103,7 +103,12 @@ class YoursAPI {
       const response = await fetch(url, { ...options, headers });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || `HTTP error ${response.status}`);
+        const err = new Error(data.error || `HTTP error ${response.status}`);
+        err.status = response.status;
+        if (data.code) err.code = data.code;
+        if (data.balance !== undefined) err.balance = data.balance;
+        if (data.required !== undefined) err.required = data.required;
+        throw err;
       }
       return data;
     } catch (err) {
@@ -294,7 +299,7 @@ class YoursAPI {
         const res = await this.getSubscription(userId);
         const sub = res && res.subscription;
         if (sub && sub.plan_type) {
-          const isPaid = sub.plan_type === 'plus' || sub.plan_type === 'premium';
+          const isPaid = sub.plan_type === 'plus' || sub.plan_type === 'premium' || String(sub.plan_type).startsWith('premium_');
           const active = sub.status !== 'cancelled' && sub.status !== 'expired';
           return isPaid && active;
         }
@@ -468,36 +473,63 @@ class YoursAPI {
   // The backend only performs inference/generation; the browser persists all
   // user content in IndexedDB + OPFS.
 
+  static TOKEN_RATES = {
+    IMAGE_GENERATION: 40,
+    VIDEO_GENERATION_5S: 220,
+    VOICE_CALL_PER_MIN: 60,
+    TEXT_PER_10K_MODEL_TOKENS: 12,
+    VOICE_MESSAGE_PER_SEC: 1,
+  };
+
+  static _syncWalletFromResponse(userId, res) {
+    if (!userId || !res || !res.wallet || res.wallet.credits == null) return;
+    YoursAPI._bust('wallet_' + userId);
+    YoursAPI.setCachedWalletCredits(userId, res.wallet.credits);
+    try {
+      window.dispatchEvent(new CustomEvent('yours:wallet-updated', {
+        detail: { userId, credits: res.wallet.credits, tokensCharged: res.tokensCharged || 0 },
+      }));
+    } catch (e) {}
+  }
+
   /** Classify a turn and generate the text/acknowledgement. Writes nothing. */
   static async aiRespond(payload) {
-    return this.request('/ai/respond', {
+    const res = await this.request('/ai/respond', {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     });
+    if (payload && payload.userId) YoursAPI._syncWalletFromResponse(payload.userId, res);
+    return res;
   }
 
-  /** Generate an image; returns { dataUrl, mimeType }. */
+  /** Generate an image; returns { dataUrl, mimeType, tokensCharged, wallet }. */
   static async aiGenerateImage(payload) {
-    return this.request('/ai/generate-image', {
+    const res = await this.request('/ai/generate-image', {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     });
+    if (payload && payload.userId) YoursAPI._syncWalletFromResponse(payload.userId, res);
+    return res;
   }
 
-  /** Generate a short video; returns { dataUrl, mimeType }. */
+  /** Generate a short video; returns { dataUrl, mimeType, tokensCharged, wallet }. */
   static async aiGenerateVideo(payload) {
-    return this.request('/ai/generate-video', {
+    const res = await this.request('/ai/generate-video', {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     });
+    if (payload && payload.userId) YoursAPI._syncWalletFromResponse(payload.userId, res);
+    return res;
   }
 
-  /** Generate a voice note; returns { audioBase64, mimeType, transcript }. */
+  /** Generate a voice note; returns { audioBase64, mimeType, transcript, durationSeconds, tokensCharged, wallet }. */
   static async aiGenerateVoice(payload) {
-    return this.request('/ai/generate-voice', {
+    const res = await this.request('/ai/generate-voice', {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     });
+    if (payload && payload.userId) YoursAPI._syncWalletFromResponse(payload.userId, res);
+    return res;
   }
 
   /** One-time legacy export from Supabase/R2 (chat + media references). */
@@ -686,12 +718,14 @@ class YoursAPI {
     });
   }
 
-  /** Finish a call with metrics; backend drops a "Call ended (time)" bubble. */
+  /** Finish a call with metrics; backend drops a "Call ended (time)" bubble and settles tokens. */
   static async endCall(callId, userId, metrics) {
-    return this.request(`/calls/${encodeURIComponent(callId)}/end`, {
+    const res = await this.request(`/calls/${encodeURIComponent(callId)}/end`, {
       method: 'POST',
       body: JSON.stringify({ userId, metrics: metrics || {} }),
     });
+    YoursAPI._syncWalletFromResponse(userId, res);
+    return res;
   }
 
   /** Save post-call feedback (rating, issues, comment) → Supabase + Telegram. */

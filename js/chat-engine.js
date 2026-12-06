@@ -391,18 +391,24 @@
       return updated;
     } catch (err) {
       console.error('[ChatEngine] media generation failed:', err);
+      var isInsufficient = err && (err.code === 'INSUFFICIENT_TOKENS' || err.status === 402);
       await window.LocalStore.updateMedia(mediaId, { status: 'failed', error: (err && err.message) || String(err) });
       await window.LocalStore.updateMessage(pendingMessage.id, {
         status: 'failed',
-        content: kind === 'VOICE'
-          ? "My mic just cut out — give me a second and try again. 💕"
-          : "Hmm, the camera's being fussy — give me a moment and try again. 💕",
+        content: isInsufficient
+          ? (err.message || 'Not enough Love Tokens. Top up to continue.')
+          : (kind === 'VOICE'
+            ? "My mic just cut out — give me a second and try again. 💕"
+            : "Hmm, the camera's being fussy — give me a moment and try again. 💕"),
         mediaId: null,
         mediaKind: null,
       });
       delete this.activePending[pendingMessage.id];
       this.emit('typing', null);
       this.emit('render', await this.load());
+      if (isInsufficient) {
+        this.emit('insufficientTokens', { error: err, message: err.message, required: err.required, balance: err.balance });
+      }
       this.emit('error', err);
       return null;
     }
@@ -539,16 +545,22 @@
     } catch (err) {
       clearPendingGen(this.userId, this.character.id);
       console.error('[ChatEngine] send failed:', err);
+      var isInsufficient = err && (err.code === 'INSUFFICIENT_TOKENS' || err.status === 402);
       var detail = err && err.message ? err.message : String(err);
       var storageMsg = window.YoursStorage ? window.YoursStorage.describeError(err) : detail;
       await this._persistMessage({
         role: 'character',
-        content: ERROR_FALLBACK + (window._debugErrors ? (' (' + detail + ')') : ''),
+        content: isInsufficient
+          ? (detail || 'Not enough Love Tokens. Top up to continue.')
+          : (ERROR_FALLBACK + (window._debugErrors ? (' (' + detail + ')') : '')),
         kind: 'text',
         status: 'failed',
       }).catch(function () {});
       this.emit('typing', null);
       this.emit('render', await this.load().catch(function () { return []; }));
+      if (isInsufficient) {
+        this.emit('insufficientTokens', { error: err, message: detail, required: err.required, balance: err.balance });
+      }
       this.emit('error', { error: err, message: storageMsg });
       this.sending = false;
       return null;

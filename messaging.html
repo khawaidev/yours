@@ -1472,11 +1472,20 @@
       sending = !!payload;
       showTypingMode(payload && payload.mode);
       updateSendIcon();
+    } else if (type === 'insufficientTokens') {
+      var tokMsg = (payload && payload.message) || 'Not enough Love Tokens. Top up to continue.';
+      showToast(tokMsg);
     } else if (type === 'error') {
       var msg = payload && payload.message;
       if (msg && window.YoursStorage && /storage space/i.test(msg)) showToast(msg);
     }
   }
+
+  window.addEventListener('yours:wallet-updated', function (ev) {
+    var d = ev && ev.detail;
+    if (!d || d.credits == null) return;
+    if (typeof updateGiftBalance === 'function') updateGiftBalance(d.credits);
+  });
 
   function ensureConversation() {
     var characterStored = null;
