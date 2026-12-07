@@ -48,6 +48,53 @@
     return false;
   }
 
+  // Show launch splash screen once per standalone app session.
+  try {
+    if (isInstalled() && !sessionStorage.getItem('yours_splash_shown')) {
+      sessionStorage.setItem('yours_splash_shown', '1');
+      var splash = document.createElement('div');
+      splash.id = 'yours-pwa-splash';
+      splash.setAttribute('aria-hidden', 'true');
+      splash.style.cssText = [
+        'position:fixed',
+        'inset:0',
+        'z-index:2147483647',
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        'background-color:#ffffff',
+        'background-image:linear-gradient(177deg,#F02A53 0%,#F02A53 16%,rgba(240,42,83,0.6) 36%,rgba(255,255,255,0.92) 50%,#ffffff 55%,#ffffff 100%)',
+        'transition:opacity 0.35s ease',
+        'pointer-events:none'
+      ].join(';');
+      var img = document.createElement('img');
+      img.src = 'icons/new-icon2.png';
+      img.alt = 'Yours';
+      img.style.cssText = 'width:112px;height:112px;border-radius:26px;object-fit:cover;box-shadow:0 12px 32px rgba(240,42,83,0.18);';
+      splash.appendChild(img);
+      var mount = function () {
+        if (!document.body) return;
+        if (!document.getElementById('yours-pwa-splash')) {
+          document.body.appendChild(splash);
+        }
+        var hide = function () {
+          splash.style.opacity = '0';
+          setTimeout(function () {
+            if (splash.parentNode) splash.parentNode.removeChild(splash);
+          }, 380);
+        };
+        if (document.readyState === 'complete') {
+          setTimeout(hide, 550);
+        } else {
+          window.addEventListener('load', function () { setTimeout(hide, 450); }, { once: true });
+          setTimeout(hide, 2200);
+        }
+      };
+      if (document.body) mount();
+      else document.addEventListener('DOMContentLoaded', mount, { once: true });
+    }
+  } catch (e) {}
+
   var deferredPrompt = null;
 
   window.addEventListener('beforeinstallprompt', function (e) {
