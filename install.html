@@ -732,6 +732,27 @@
   </div>
 </div>
 
+<!-- Android / mobile fallback install guide -->
+<div class="modal" id="android-modal" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="android-modal-title" aria-describedby="android-modal-hint">
+    <button class="modal-close" type="button" data-modal-close aria-label="Close install guide">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+    <div class="panel-head">
+      <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+      <h2 id="android-modal-title">Install the Yours app</h2>
+    </div>
+    <p class="hint" id="android-modal-hint">Quick steps in your mobile browser:</p>
+    <ol class="steps">
+      <li><span class="step-num">1</span><span>Tap your browser menu (<i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>) in the top-right corner.</span></li>
+      <li><span class="step-num">2</span><span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span></li>
+      <li><span class="step-num">3</span><span>Tap <strong>Install</strong> — Yours lands on your home screen.</span></li>
+    </ol>
+    <p class="modal-note">If you opened this link inside another app (like Instagram or Telegram), choose <strong>Open in Chrome</strong> first for one-tap installation.</p>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
@@ -746,6 +767,9 @@
   var isIOS = /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/.test(ua);
+  var isMobileOther = !isIOS && !isAndroid &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
+    window.innerWidth <= 900;
 
   var desktopPanel = document.getElementById('panel-desktop');
   var btn = document.getElementById('btn-install');
@@ -754,24 +778,29 @@
 
   function show(el) { if (el) el.hidden = false; }
 
-  /* ---------- iOS install guide modal ---------- */
-  var modal = document.getElementById('ios-modal');
-  var modalClose = modal ? modal.querySelector('.modal-close') : null;
+  /* ---------- Install guide modals ---------- */
+  var iosModal = document.getElementById('ios-modal');
+  var androidModal = document.getElementById('android-modal');
+  var activeModal = null;
   var lastFocus = null;
 
-  function openModal() {
-    if (!modal) return;
+  function openModal(target) {
+    var m = target || iosModal;
+    if (!m) return;
     lastFocus = document.activeElement;
     stopHero();
     document.body.classList.add('modal-open');
-    modal.hidden = false;
-    if (modalClose) modalClose.focus();
+    m.hidden = false;
+    activeModal = m;
+    var closeBtn = m.querySelector('.modal-close');
+    if (closeBtn) closeBtn.focus();
     document.addEventListener('keydown', onModalKeydown);
   }
 
   function closeModal() {
-    if (!modal || modal.hidden) return;
-    modal.hidden = true;
+    if (!activeModal || activeModal.hidden) return;
+    activeModal.hidden = true;
+    activeModal = null;
     document.body.classList.remove('modal-open');
     document.removeEventListener('keydown', onModalKeydown);
     if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
@@ -779,6 +808,7 @@
   }
 
   function onModalKeydown(e) {
+    if (!activeModal) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       closeModal();
@@ -786,7 +816,7 @@
     }
     if (e.key !== 'Tab') return;
     var focusable = Array.prototype.filter.call(
-      modal.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      activeModal.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
       function (el) { return el.offsetParent !== null; }
     );
     if (!focusable.length) return;
@@ -801,39 +831,62 @@
     }
   }
 
-  if (modal) {
-    modal.addEventListener('click', function (e) {
+  [iosModal, androidModal].forEach(function (m) {
+    if (!m) return;
+    m.addEventListener('click', function (e) {
       if (e.target.closest('[data-modal-close]')) closeModal();
     });
-  }
+  });
 
   /* ---------- Platform routing ---------- */
   if (isIOS) {
     btnLabel.textContent = 'Install on iPhone & iPad';
     btn.querySelector('i').className = 'fa-brands fa-apple';
     show(btn);
-    btn.addEventListener('click', openModal);
-  } else if (isAndroid) {
+    btn.addEventListener('click', function () { openModal(iosModal); });
+  } else if (isAndroid || isMobileOther) {
     show(btn);
     window.YoursPWA.onInstallPrompt(function () {
-      fallback.classList.remove('is-visible');
+      if (fallback) fallback.classList.remove('is-visible');
     });
     btn.addEventListener('click', function () {
-      window.YoursPWA.promptInstall().then(function (choice) {
-        if (!choice || choice.outcome === 'unavailable' || choice.outcome === 'error') {
-          fallback.classList.add('is-visible');
+      var origLabel = btnLabel ? btnLabel.textContent : 'Install the app';
+      var runPrompt = function () {
+        return window.YoursPWA.promptInstall().then(function (choice) {
+          if (!choice || choice.outcome === 'unavailable' || choice.outcome === 'error') {
+            if (fallback) fallback.classList.add('is-visible');
+            openModal(androidModal);
+          } else {
+            if (fallback) fallback.classList.remove('is-visible');
+          }
+        });
+      };
+
+      if (window.YoursPWA.canPromptInstall()) {
+        runPrompt();
+        return;
+      }
+
+      if (btnLabel) btnLabel.textContent = 'Preparing install…';
+      btn.disabled = true;
+      window.YoursPWA.waitForInstallPrompt(2000).then(function (ready) {
+        btn.disabled = false;
+        if (btnLabel) btnLabel.textContent = origLabel;
+        if (ready) {
+          runPrompt();
         } else {
-          fallback.classList.remove('is-visible');
+          if (fallback) fallback.classList.add('is-visible');
+          openModal(androidModal);
         }
       });
     });
     // If Chrome never offers the native prompt, show the manual path instead
     // of leaving the button looking broken.
     setTimeout(function () {
-      if (!window.YoursPWA.canPromptInstall()) {
+      if (!window.YoursPWA.canPromptInstall() && fallback) {
         fallback.classList.add('is-visible');
       }
-    }, 1600);
+    }, 2500);
   } else {
     show(desktopPanel);
   }

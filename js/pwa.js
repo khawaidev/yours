@@ -101,10 +101,15 @@
   } catch (e) {}
 
   var deferredPrompt = null;
+  var promptWaiters = [];
 
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
+    while (promptWaiters.length) {
+      var resolve = promptWaiters.shift();
+      try { resolve(true); } catch (err) {}
+    }
     if (typeof window.onYoursInstallPrompt === 'function') {
       window.onYoursInstallPrompt(e);
     }
@@ -130,9 +135,24 @@
     });
   }
 
+  function waitForInstallPrompt(timeoutMs) {
+    if (deferredPrompt) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var done = false;
+      var finish = function (ok) {
+        if (done) return;
+        done = true;
+        resolve(!!ok);
+      };
+      promptWaiters.push(finish);
+      setTimeout(function () { finish(!!deferredPrompt); }, timeoutMs || 2000);
+    });
+  }
+
   window.YoursPWA = {
     isInstalled: isInstalled,
     canPromptInstall: function () { return !!deferredPrompt; },
+    waitForInstallPrompt: waitForInstallPrompt,
     promptInstall: promptInstall,
     onInstallPrompt: function (cb) {
       window.onYoursInstallPrompt = cb;
