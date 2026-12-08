@@ -55,6 +55,11 @@
   .speak-btn.recording {
     transform: scale(0.96);
   }
+  .speak-btn:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+    cursor: default;
+  }
   .hang-btn {
     background: rgba(255, 77, 79, 0.5);
     color: #FFFFFF;
@@ -154,7 +159,7 @@
 </div>
 <!-- Transcript spans the full screen; content stays anchored above the controls -->
 <section class="absolute inset-0 w-full overflow-y-auto no-scrollbar" id="transcript-area" style="display:none;">
-<div class="flex min-h-full w-full flex-col justify-end px-6 pt-6 pb-40">
+<div class="flex min-h-full w-full flex-col justify-end px-6 pt-6 pb-48">
 <!-- Rolling history: latest 3 exchanges (You / AI), then live lines -->
 <div id="convo-history"></div>
 <!-- User's in-progress speech -->
@@ -170,9 +175,9 @@
 </main>
 
 <!-- Bottom controls -->
-<footer class="controls absolute bottom-0 left-0 right-0 z-20 px-6 pb-9">
+<footer class="controls absolute bottom-0 left-0 right-0 z-20 px-6" style="padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));">
 <div class="flex items-center justify-center gap-4">
-<button class="speak-btn flex-1 rounded-full py-6 flex items-center justify-center gap-3" id="hold-talk-btn" type="button" style="max-width:70%;" aria-label="Hold to speak">
+<button class="speak-btn flex-1 rounded-full py-6 flex items-center justify-center gap-3" id="hold-talk-btn" type="button" style="max-width:70%;" aria-label="Hold to speak" disabled aria-disabled="true">
 <i class="fa-solid fa-microphone text-xl"></i>
 <span class="font-semibold text-base tracking-tight">Hold to speak</span>
 </button>
@@ -273,6 +278,7 @@ Continue
   var startReportedPromise = null;
   var ws = null;
   var liveStartedAt = null;
+  var callConnected = false;
   var ended = false;
 
   // Transcript state
@@ -499,9 +505,19 @@ Continue
 
   // ================= HOLD TO SPEAK =================
   var holdBtn = $('hold-talk-btn');
+  function setHoldEnabled(enabled) {
+    if (!holdBtn) return;
+    holdBtn.disabled = !enabled;
+    holdBtn.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+    if (!enabled) {
+      holdBtn.classList.remove('recording');
+      var label = holdBtn.querySelector('span');
+      if (label) label.textContent = 'Hold to speak';
+    }
+  }
   function beginHold(e) {
     if (e) e.preventDefault();
-    if (ended) return;
+    if (ended || !callConnected) return;
     holdBtn.classList.add('recording');
     holdBtn.querySelector('span').textContent = 'Listening…';
     capturing = true;
@@ -569,6 +585,8 @@ Continue
         // The live session is actually ready — this is the real call start,
         // not the earlier startCall() request. Stamp it for billing/display.
         if (!liveStartedAt) liveStartedAt = Date.now();
+        callConnected = true;
+        setHoldEnabled(true);
         setStatus('Connected');
         showTranscript();
         if (!startReportedPromise) {
