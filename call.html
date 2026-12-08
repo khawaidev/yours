@@ -1114,6 +1114,14 @@ Continue
       return;
     }
     userId = session.user.id;
+    var isPro = false;
+    try {
+      isPro = window.YoursAPI && YoursAPI.isPro ? await YoursAPI.isPro(userId) : false;
+    } catch (e) { isPro = false; }
+    if (!isPro) {
+      window.location.replace('premium-acess.html');
+      return;
+    }
     // Character-initiated calls set this flag from the incoming-call overlay.
     try {
       if (sessionStorage.getItem('yours_call_autostart') === '1') {
