@@ -299,6 +299,12 @@
             animation: feed-shimmer 1.2s infinite;
             transform: translateX(-100%);
         }
+        /* The empty name/about elements need their own size so the initial
+           load shows real skeleton bars, and any stale "..more" link from the
+           previous card must stay hidden until loading finishes. */
+        #feed-name.feed-text-skeleton { height: 2.25rem; width: 62%; }
+        #feed-about.feed-text-skeleton { height: 2.5rem; width: 95%; }
+        .feed-text-skeleton [data-feed-more="1"] { display: none !important; }
 
         /* ---- Floating love heart (from love button to center of page) ---- */
         #feed-love-btn {
@@ -969,7 +975,7 @@
         return;
       }
       aboutEl.innerHTML = escHtml(text.slice(0, 190)) +
-        ' <button type="button" data-feed-more="1" class="inline text-white font-semibold underline decoration-white/60 cursor-pointer bg-transparent border-0 p-0">[..more]</button>';
+        ' <button type="button" data-feed-more="1" class="inline text-white font-semibold underline decoration-white/60 cursor-pointer bg-transparent border-0 p-0">..more</button>';
       var moreBtn = aboutEl.querySelector('[data-feed-more="1"]');
       if (moreBtn) {
         moreBtn.addEventListener('click', function (e) {
@@ -1213,6 +1219,9 @@
         if (aboutEl) aboutEl.classList.remove('feed-text-skeleton');
       }
     };
+    // Cover the initial app open (guest or signed-in) with the skeleton too,
+    // since the first character is still loading while auth/cache runs.
+    window.feedSkeleton.show();
 
     // Feed character cache: the fetched deck (with feed media) is stored so a
     // swipe between characters — or a revisit to this page — never re-queries
@@ -1322,13 +1331,16 @@
     function render() {
       if (!deck.length) {
         renderSeq++;
+        if (window.feedSkeleton) window.feedSkeleton.hide();
         if (nameEl) nameEl.textContent = 'No matches yet';
         if (aboutEl) aboutEl.textContent = 'Try adjusting your filters — new characters are added every day.';
         if (avatarEl) avatarEl.src = '';
         if (bgEl) bgEl.src = '';
         return;
       }
-      paint(deck[index]);
+      // Use the same skeleton + preload path as a swipe so the very first
+      // character (and filter changes) shimmer exactly like the next cards.
+      go(0);
     }
 
     function applyFilters() {
@@ -1368,24 +1380,10 @@
       setTimeout(commit, 2500);
     }
 
-    function revealAfterRender() {
-      var pending = 0;
-      function done() {
-        pending--;
-        if (pending <= 0) requestAnimationFrame(function () { if (window.feedSkeleton) window.feedSkeleton.hide(); });
-      }
-      var bgUrl = bgEl ? bgEl.getAttribute('src') || '' : '';
-      var avUrl = avatarEl ? avatarEl.getAttribute('src') || '' : '';
-      if (bgUrl) { pending++; bgEl.addEventListener('load', done, { once: true }); bgEl.addEventListener('error', done, { once: true }); }
-      if (avUrl) { pending++; avatarEl.addEventListener('load', done, { once: true }); avatarEl.addEventListener('error', done, { once: true }); }
-      if (pending === 0) {
-        requestAnimationFrame(function () { if (window.feedSkeleton) window.feedSkeleton.hide(); });
-      } else {
-        setTimeout(function () { requestAnimationFrame(function () { if (window.feedSkeleton) window.feedSkeleton.hide(); }); }, 3000);
-      }
-    }
-
     async function load() {
+      // Show the skeleton immediately (first character on app open) and keep
+      // it up until the first card's image/avatar/profile have loaded.
+      if (window.feedSkeleton) window.feedSkeleton.show();
       try {
         var me = (window.YoursAPI && YoursAPI.getCurrentUser) ? YoursAPI.getCurrentUser() : null;
         if (me && me.id && window.YoursAPI && YoursAPI.getSavedCharacters) {
@@ -1398,10 +1396,8 @@
       if (cached && cached.length) {
         allChars = cached;
         applyFilters();
-        revealAfterRender();
         return;
       }
-      if (window.feedSkeleton) window.feedSkeleton.show();
       var { data: chars, error } = await supabase
         .from('characters')
         .select('id,name,age,about,gender,personality,message_style,art_style,voice_id,likes_count,updated_at,circular_profile_image_url,character_feeds(media_url,media_type)')
@@ -1414,7 +1410,6 @@
       allChars = chars || [];
       writeFeedCache(allChars);
       applyFilters();
-      revealAfterRender();
     }
 
     // Swipe between deck cards (auth mode only; guest deck has its own handler).

@@ -108,6 +108,15 @@
             overflow: hidden;
             position: relative;
         }
+        .feed-text-skeleton::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            transform: translateX(-100%);
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+            animation: feed-shimmer 1.2s infinite;
+        }
+        .feed-text-skeleton [id="feed-about-more"] { display: none !important; }
 
         /* ---- Swipe Guide Overlay ---- */
         #swipe-guide {
@@ -498,7 +507,7 @@
 
       var fullAbout = String(c.about || '');
       var aboutHtml = fullAbout.length > 190
-        ? escHtml(fullAbout.slice(0, 190)) + ' <button type="button" id="feed-about-more" class="inline text-white font-semibold underline decoration-white/60 cursor-pointer bg-transparent border-0 p-0">[..more]</button>'
+        ? escHtml(fullAbout.slice(0, 190)) + ' <button type="button" id="feed-about-more" class="inline text-white font-semibold underline decoration-white/60 cursor-pointer bg-transparent border-0 p-0">..more</button>'
         : escHtml(fullAbout);
 
       var isLiked = !!likedCharacterIds[c.id];
@@ -796,6 +805,9 @@
       applyFilters();
     }
 
+    // Show the skeleton immediately so the very first character (app open)
+    // gets the same shimmer treatment as later swipes.
+    showSkeleton();
     init();
   })();
 </script>
