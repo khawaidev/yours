@@ -270,6 +270,7 @@ Continue
   var userId = null;
   var callId = null;
   var startCallPromise = null;
+  var startReportedPromise = null;
   var ws = null;
   var liveStartedAt = null;
   var ended = false;
@@ -565,8 +566,18 @@ Continue
         return;
       }
       if (msg.setupComplete) {
+        // The live session is actually ready — this is the real call start,
+        // not the earlier startCall() request. Stamp it for billing/display.
+        if (!liveStartedAt) liveStartedAt = Date.now();
         setStatus('Connected');
         showTranscript();
+        if (!startReportedPromise) {
+          startReportedPromise = Promise.resolve(startCallPromise).then(function () {
+            if (callId) return YoursAPI.markCallStarted(callId, userId, Date.now());
+          }).catch(function (err) {
+            console.warn('markCallStarted failed', err);
+          });
+        }
         return;
       }
       if (!msg.serverContent) return;
@@ -796,7 +807,7 @@ Continue
     stopMic();
     destroyPlayback();
     if (ws) { try { ws.onmessage = null; ws.close(1000, 'hangup'); } catch (e) {} ws = null; }
-    var duration = Math.max(0, Math.round((Date.now() - liveStartedAt) / 1000));
+    var duration = liveStartedAt ? Math.max(0, Math.round((Date.now() - liveStartedAt) / 1000)) : 0;
     METRICS.durationSeconds = duration;
     METRICS.userSttFailures = Math.max(0, holdSessions - sttFinalCount);
     METRICS.aiResponseFailures = aiBlanks;
@@ -846,9 +857,9 @@ Continue
     }
 
     if (userId) {
-      // Wait for a still-pending startCall so a fast hang-up can't orphan
-      // the call record, then end it.
-      Promise.resolve(startCallPromise).then(function () {
+      // Wait for a still-pending startCall (and the real-start report) so a
+      // fast hang-up can't orphan the call record or miss the live timestamp.
+      Promise.all([Promise.resolve(startCallPromise), Promise.resolve(startReportedPromise)]).then(function () {
         if (!callId) return null;
         return YoursAPI.endCall(callId, userId, METRICS);
       }).catch(function (err) {
@@ -1093,8 +1104,8 @@ Continue
       }
     } catch (e) {}
     // Open the live stream first; persist the call record in parallel so
-    // the connection isn't blocked by an API round trip.
-    liveStartedAt = Date.now();
+    // the connection isn't blocked by an API round trip. The real call start
+    // is stamped later from the setupComplete handler.
     connectCall();
     startCallPromise = (async function () {
       try {

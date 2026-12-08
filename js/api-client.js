@@ -723,6 +723,17 @@ class YoursAPI {
     });
   }
 
+  /**
+   * Record the real call start once the live session is ready. The backend
+   * stamps the authoritative time and bills from it, not from startCall().
+   */
+  static async markCallStarted(callId, userId, startedAt) {
+    return this.request(`/calls/${encodeURIComponent(callId)}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ userId, startedAt: startedAt || Date.now() }),
+    });
+  }
+
   /** Finish a call with metrics; backend drops a "Call ended (time)" bubble and settles tokens. */
   static async endCall(callId, userId, metrics) {
     const res = await this.request(`/calls/${encodeURIComponent(callId)}/end`, {
