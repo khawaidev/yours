@@ -574,6 +574,11 @@ Continue
     };
     ws.onclose = function (ev) {
       if (ended) return;
+      if (ev.reason === 'premium_required') {
+        setStatus('Premium required for voice calls');
+        setTimeout(function () { window.location.href = 'premium-acess.html'; }, 1000);
+        return;
+      }
       if (ev.reason === 'insufficient_tokens') {
         setStatus('Not enough Love Tokens (60/min)');
         setTimeout(function () { window.location.href = 'recharge.html'; }, 1500);
@@ -1097,7 +1102,11 @@ Continue
         callId = created.callId;
       } catch (err) {
         console.warn('startCall failed', err);
-        if (err && (err.code === 'INSUFFICIENT_TOKENS' || err.status === 402)) {
+        if (err && (err.code === 'PREMIUM_REQUIRED' || err.status === 403)) {
+          setStatus('Premium required for voice calls');
+          try { if (liveWs) liveWs.close(1000, 'premium_required'); } catch (e) {}
+          setTimeout(function () { window.location.href = 'premium-acess.html'; }, 1000);
+        } else if (err && (err.code === 'INSUFFICIENT_TOKENS' || err.status === 402)) {
           setStatus('Not enough Love Tokens (60/min)');
           try { if (liveWs) liveWs.close(1000, 'insufficient_tokens'); } catch (e) {}
           setTimeout(function () { window.location.href = 'recharge.html'; }, 1500);

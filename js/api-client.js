@@ -298,14 +298,19 @@ class YoursAPI {
       if (userId) {
         const res = await this.getSubscription(userId);
         const sub = res && res.subscription;
+        let pro = false;
         if (sub && sub.plan_type) {
-          const isPaid = sub.plan_type === 'plus' || sub.plan_type === 'premium' || String(sub.plan_type).startsWith('premium_');
+          const plan = String(sub.plan_type).toLowerCase();
+          const isPaid = plan === 'plus' || plan === 'premium' || plan.startsWith('premium_');
           const active = sub.status !== 'cancelled' && sub.status !== 'expired';
-          return isPaid && active;
+          const notExpired = !sub.current_period_end || new Date(sub.current_period_end).getTime() > Date.now();
+          pro = isPaid && active && notExpired;
         }
+        try { localStorage.setItem('yours_plan', pro ? 'pro' : 'free'); } catch (e) {}
+        return pro;
       }
     } catch (e) {
-      // Fall through to the cached value below.
+      // Fall through to the cached value below when offline.
     }
     try {
       return localStorage.getItem('yours_plan') === 'pro';

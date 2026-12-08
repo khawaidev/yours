@@ -912,6 +912,7 @@
     var feedMedia = c.character_feeds && c.character_feeds.length ? c.character_feeds[0] : null;
     var bgUrl = feedMedia ? feedMedia.media_url : (c.circular_profile_image_url || c.avatar || '');
     if (feedMedia && feedMedia.media_type === 'video') bgUrl = c.circular_profile_image_url || c.avatar || feedMedia.media_url;
+    CHARACTER.bgUrl = bgUrl || CHARACTER.bgUrl || '';
     if (bgUrl && bgUrl.indexOf('undefined') === -1) {
       var chatBg = document.querySelector('.chat-bg');
       if (chatBg) chatBg.style.backgroundImage = 'url(' + bgUrl + ')';
@@ -1281,6 +1282,146 @@
     return row;
   }
 
+  function goToPremium() {
+    try {
+      sessionStorage.setItem('yours_prev_page', 'messaging.html');
+      sessionStorage.setItem('yours_premium_flow', '1');
+    } catch (e) {}
+    window.location.href = 'premium-acess.html';
+  }
+
+  function characterBgImageUrl() {
+    if (CHARACTER.bgUrl && CHARACTER.bgUrl.indexOf('undefined') === -1) return CHARACTER.bgUrl;
+    var feedMedia = CHARACTER.character_feeds && CHARACTER.character_feeds.length ? CHARACTER.character_feeds[0] : null;
+    if (feedMedia && feedMedia.media_url && feedMedia.media_type !== 'video') return feedMedia.media_url;
+    return CHARACTER.feed_media_url || CHARACTER.background_image_url || CHARACTER.portrait_image_url || CHARACTER.circular_profile_image_url || CHARACTER.avatar || '';
+  }
+
+  function addLockedImage(bgUrl) {
+    var row = document.createElement('div');
+    row.className = 'msg-row msg-row-ai';
+    var body = document.createElement('div');
+    body.className = 'flex items-start gap-2';
+    var bubble = document.createElement('div');
+    bubble.className = 'msg-bubble msg-bubble-ai';
+    bubble.style.padding = '0';
+    bubble.style.overflow = 'hidden';
+
+    var wrap = document.createElement('div');
+    wrap.className = 'relative';
+    wrap.style.width = '260px';
+    wrap.style.maxWidth = '100%';
+
+    var img = document.createElement('img');
+    img.src = bgUrl || CHARACTER.avatar || '';
+    img.alt = (CHARACTER.name || 'Character') + ' photo';
+    img.className = 'w-full h-80 object-cover transition-all duration-300';
+    img.style.filter = 'blur(16px)';
+    img.style.transform = 'scale(1.08)';
+
+    var overlay = document.createElement('div');
+    overlay.className = 'absolute inset-0 flex items-center justify-center bg-black/35 cursor-pointer';
+    var hint = document.createElement('div');
+    hint.className = 'glass-effect rounded-full px-4 py-2 text-sm font-semibold text-white flex items-center gap-2';
+    hint.innerHTML = '<i class="fa-solid fa-eye"></i> Tap to unblur';
+    overlay.appendChild(hint);
+    overlay.addEventListener('click', goToPremium);
+
+    wrap.appendChild(img);
+    wrap.appendChild(overlay);
+    bubble.appendChild(wrap);
+    body.appendChild(bubble);
+    row.appendChild(body);
+    chatArea.appendChild(row);
+    scrollBottom();
+    return row;
+  }
+
+  function addLockedVideo(bgUrl) {
+    var row = document.createElement('div');
+    row.className = 'msg-row msg-row-ai';
+    var body = document.createElement('div');
+    body.className = 'flex items-start gap-2';
+    var bubble = document.createElement('div');
+    bubble.className = 'msg-bubble msg-bubble-ai';
+    bubble.style.padding = '0';
+    bubble.style.overflow = 'hidden';
+
+    var wrap = document.createElement('div');
+    wrap.className = 'relative overflow-hidden';
+    wrap.style.cssText = 'position:relative;width:260px;max-width:100%;border-radius:0.9rem;background:#000;';
+
+    var img = document.createElement('img');
+    img.src = bgUrl || CHARACTER.avatar || '';
+    img.alt = (CHARACTER.name || 'Character') + ' video';
+    img.className = 'w-full h-80 object-cover transition-all duration-300';
+    img.style.filter = 'blur(16px)';
+    img.style.transform = 'scale(1.08)';
+
+    var overlay = document.createElement('div');
+    overlay.className = 'absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/35 cursor-pointer';
+    overlay.innerHTML =
+      '<div class="w-12 h-12 rounded-full bg-black/60 backdrop-blur-sm text-white flex items-center justify-center border border-white/25 shadow-lg">' +
+      '<i class="fa-solid fa-play text-sm ml-0.5"></i></div>' +
+      '<div class="glass-effect rounded-full px-4 py-2 text-sm font-semibold text-white flex items-center gap-2">' +
+      '<i class="fa-solid fa-eye"></i> Tap to unblur</div>';
+    overlay.addEventListener('click', goToPremium);
+
+    wrap.appendChild(img);
+    wrap.appendChild(overlay);
+    bubble.appendChild(wrap);
+    body.appendChild(bubble);
+    row.appendChild(body);
+    chatArea.appendChild(row);
+    scrollBottom();
+    return row;
+  }
+
+  function addLockedVoice() {
+    var row = document.createElement('div');
+    row.className = 'msg-row msg-row-ai';
+    var body = document.createElement('div');
+    body.className = 'flex items-start gap-2 w-full';
+
+    var voiceBubble = document.createElement('div');
+    voiceBubble.className = 'msg-bubble-ai voice-bubble relative overflow-hidden cursor-pointer';
+
+    var player = document.createElement('div');
+    player.className = 'voice-player';
+    player.style.cssText = 'background:rgba(10,10,10,0.58);filter:blur(4px);';
+
+    var iconWrap = document.createElement('div');
+    iconWrap.className = 'voice-play-btn';
+    iconWrap.innerHTML = '<i class="fa-solid fa-play text-xs ml-0.5"></i>';
+
+    var audioUi = document.createElement('div');
+    audioUi.className = 'voice-audio-ui';
+    audioUi.innerHTML =
+      '<div class="voice-progress"><div class="voice-progress-fill" style="width:35%;"></div></div>';
+
+    var dur = document.createElement('span');
+    dur.className = 'text-[11px] text-white/60 tabular-nums shrink-0';
+    dur.textContent = '0:08';
+
+    player.appendChild(iconWrap);
+    player.appendChild(audioUi);
+    player.appendChild(dur);
+    voiceBubble.appendChild(player);
+
+    var overlay = document.createElement('div');
+    overlay.className = 'absolute inset-0 flex items-center justify-center rounded-2xl cursor-pointer';
+    overlay.style.cssText = 'backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);background:rgba(0,0,0,0.35);';
+    overlay.innerHTML = '<span class="glass-effect rounded-full px-3.5 py-1.5 text-xs font-semibold text-white flex items-center gap-1.5"><i class="fa-solid fa-play text-[10px]"></i> Tap to play</span>';
+    overlay.addEventListener('click', goToPremium);
+    voiceBubble.appendChild(overlay);
+
+    body.appendChild(voiceBubble);
+    row.appendChild(body);
+    chatArea.appendChild(row);
+    scrollBottom();
+    return row;
+  }
+
   // ---- Chat rendering from the local canonical store ----
   function viewerItemsFor(kinds) {
     var items = [];
@@ -1414,18 +1555,21 @@
       }
       if (kind === 'image') {
         if (m.status === 'generating') addPendingMediaBubble('image');
+        else if (m.metadata && m.metadata.premiumLocked) addLockedImage(characterBgImageUrl());
         else if (m.mediaUrl) addGeneratedImage(m.mediaUrl, m.media && m.media.id);
         else addCharacterMessage(m.content || 'This photo is no longer available on this device.', false);
         continue;
       }
       if (kind === 'video') {
         if (m.status === 'generating') addPendingMediaBubble('video');
+        else if (m.metadata && m.metadata.premiumLocked) addLockedVideo(characterBgImageUrl());
         else if (m.mediaUrl) addVideoMessage(m.mediaUrl, m.media && m.media.id);
         else addCharacterMessage(m.content || 'This video is no longer available on this device.', false);
         continue;
       }
       if (kind === 'voice') {
         if (m.status === 'generating') addPendingMediaBubble('voice');
+        else if (m.metadata && m.metadata.premiumLocked) addLockedVoice();
         else if (m.mediaUrl) addVoiceMessage(m.mediaUrl, m.content || (m.media && m.media.transcript) || '');
         else addCharacterMessage(m.content || 'This voice message is no longer available on this device.', false);
         continue;
@@ -1899,14 +2043,25 @@
   if (callBtn) {
     callBtn.addEventListener('click', function () {
       if (menuBtn && dropdown) dropdown.classList.add('hidden');
-      try {
-        sessionStorage.setItem('yours_current_character', JSON.stringify(CHARACTER));
-        // Calls are recorded in Supabase without a conversation FK; local
-        // conversation ids are not server UUIDs.
-        sessionStorage.removeItem('yours_conversation_id');
-        sessionStorage.removeItem('yours_call_autostart');
-      } catch (e) {}
-      window.location.href = 'call.html';
+      var check = window.YoursAPI && YoursAPI.isPro
+        ? YoursAPI.isPro(USER_ID)
+        : Promise.resolve(false);
+      Promise.resolve(check).then(function (pro) {
+        if (!pro) {
+          goToPremium();
+          return;
+        }
+        try {
+          sessionStorage.setItem('yours_current_character', JSON.stringify(CHARACTER));
+          // Calls are recorded in Supabase without a conversation FK; local
+          // conversation ids are not server UUIDs.
+          sessionStorage.removeItem('yours_conversation_id');
+          sessionStorage.removeItem('yours_call_autostart');
+        } catch (e) {}
+        window.location.href = 'call.html';
+      }).catch(function () {
+        goToPremium();
+      });
     });
   }
 

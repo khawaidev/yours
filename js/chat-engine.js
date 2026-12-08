@@ -313,6 +313,22 @@
     });
 
     try {
+      var isPro = window.YoursAPI && YoursAPI.isPro ? await YoursAPI.isPro(this.userId) : false;
+      if (!isPro) {
+        await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+        await window.LocalStore.updateMedia(mediaId, { status: 'locked', error: null });
+        await window.LocalStore.updateMessage(pendingMessage.id, {
+          status: 'sent',
+          mediaKind: kind.toLowerCase(),
+          content: '',
+          metadata: { premiumLocked: true, lockedKind: kind.toLowerCase() },
+        });
+        delete this.activePending[pendingMessage.id];
+        this.emit('typing', null);
+        this.emit('render', await this.load());
+        return { id: mediaId, status: 'locked', kind: kind.toLowerCase() };
+      }
+
       var blob, mimeType, transcript = null, provider = pending.provider;
       if (kind === 'IMAGE' || kind === 'VIDEO') {
         var payload = {
@@ -661,9 +677,21 @@
           } else if (entry.stage === 'media' && entry.request && entry.mediaId && entry.pendingMessageId) {
             var kind = String(entry.request.type || 'IMAGE').toUpperCase();
             var existingMedia = await window.LocalStore.getMedia(entry.mediaId);
-            if (existingMedia && existingMedia.status === 'completed') {
+            if (existingMedia && (existingMedia.status === 'completed' || existingMedia.status === 'locked')) {
               clearPendingGen(userId, entry.characterId);
             } else {
+              var isProResume = window.YoursAPI && YoursAPI.isPro ? await YoursAPI.isPro(userId) : false;
+              if (!isProResume) {
+                await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+                await window.LocalStore.updateMedia(entry.mediaId, { status: 'locked', error: null });
+                await window.LocalStore.updateMessage(entry.pendingMessageId, {
+                  status: 'sent',
+                  mediaKind: kind.toLowerCase(),
+                  content: '',
+                  metadata: { premiumLocked: true, lockedKind: kind.toLowerCase() },
+                });
+                clearPendingGen(userId, entry.characterId);
+              } else {
               var blob, mimeType, transcript = null;
               if (kind === 'IMAGE' || kind === 'VIDEO') {
                 var payload = {
@@ -720,6 +748,7 @@
               var followUp = (entry.followUp && String(entry.followUp).trim()) ? String(entry.followUp).trim() : pickFollowUp();
               await eng._persistMessage({ role: 'character', content: followUp, kind: 'text' });
               clearPendingGen(userId, entry.characterId);
+              }
             }
           } else {
             clearPendingGen(userId, entry.characterId);
