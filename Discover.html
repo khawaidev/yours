@@ -127,7 +127,7 @@
   <!-- Title + Cash pill (authed) / Signup offer pill (guests) -->
   <div class="flex items-center justify-between mb-6">
     <h1 class="text-3xl font-extrabold tracking-tight">Discover</h1>
-    <a href="recharge.html" id="disc-wallet" class="bg-app-surface rounded-full px-3 py-2 flex items-center space-x-2 active:scale-95 transition-transform" aria-label="Recharge" style="display:none;">
+    <a href="recharge.html" id="disc-wallet" data-wallet-chip class="bg-app-surface rounded-full px-3 py-2 flex items-center space-x-2 active:scale-95 transition-transform" aria-label="Recharge" style="display:none;">
       <img alt="Cash" class="w-4 h-4 object-contain" src="https://pub-475cca0b7414418d866128a4b30dfd97.r2.dev/images/yours/slazzer-preview-z0bt9.png">
       <span class="text-white font-bold text-sm" id="disc-balance">50</span>
       <i class="fa-solid fa-plus text-white text-xs"></i>
@@ -719,5 +719,6 @@
 </script>
 <script src="js/animations.js"></script>
 <script src="js/pwa.js"></script>
+<script src="js/upgrade-chip.js"></script>
 </body>
 </html>

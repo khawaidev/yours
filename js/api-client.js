@@ -242,6 +242,16 @@ class YoursAPI {
     return this.request(`/payments/subscription?userId=${encodeURIComponent(userId)}`);
   }
 
+  static async cancelSubscription(userId) {
+    return this.request('/payments/subscription/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }).then(function (res) {
+      try { localStorage.setItem('yours_plan', 'free'); } catch (e) {}
+      return res;
+    });
+  }
+
   static async createPaymentOrder(userId, itemId, country) {
     return this.request('/payments/order', {
       method: 'POST',
@@ -299,10 +309,12 @@ class YoursAPI {
         const res = await this.getSubscription(userId);
         const sub = res && res.subscription;
         let pro = false;
-        if (sub && sub.plan_type) {
+        if (res && typeof res.active === 'boolean') {
+          pro = res.active;
+        } else if (sub && sub.plan_type) {
           const plan = String(sub.plan_type).toLowerCase();
           const isPaid = plan === 'plus' || plan === 'premium' || plan.startsWith('premium_');
-          const active = sub.status !== 'cancelled' && sub.status !== 'expired';
+          const active = sub.status !== 'cancelled' && sub.status !== 'expired' && !sub.cancel_at_period_end;
           const notExpired = !sub.current_period_end || new Date(sub.current_period_end).getTime() > Date.now();
           pro = isPaid && active && notExpired;
         }

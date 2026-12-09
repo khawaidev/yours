@@ -416,7 +416,7 @@
 <!-- Auth: Currency + Filters -->
 <div id="auth-controls" class="items-center space-x-3">
 <!-- Currency -->
-<a href="recharge.html" class="bg-black/40 backdrop-blur-md rounded-full px-3 py-1.5 flex items-center space-x-2 active:scale-95 transition-transform cursor-pointer" aria-label="Recharge">
+<a href="recharge.html" data-wallet-chip class="bg-black/40 backdrop-blur-md rounded-full px-3 py-1.5 flex items-center space-x-2 active:scale-95 transition-transform cursor-pointer" aria-label="Recharge">
 <img alt="Cash" class="w-4 h-4 object-contain" src="https://pub-475cca0b7414418d866128a4b30dfd97.r2.dev/images/yours/slazzer-preview-z0bt9.png">
 <span class="text-white font-bold text-sm" id="feed-wallet-balance">—</span>
 <i class="fa-solid fa-plus text-white text-xs"></i>
@@ -1594,7 +1594,8 @@
 
     proBtn.addEventListener('click', function () {
       if (!state || !state.canClaim) return;
-      if (isPro()) {
+      var premium = typeof state.pro === 'boolean' ? state.pro : isPro();
+      if (premium) {
         claimAs(true);
       } else {
         // Free user: send them to the premium page. On return the popup
@@ -1626,4 +1627,5 @@
   })();
 </script>
 <script src="js/animations.js"></script>
+<script src="js/upgrade-chip.js"></script>
 </body></html>

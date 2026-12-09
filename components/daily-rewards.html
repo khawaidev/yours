@@ -156,7 +156,8 @@
     freeBtn.addEventListener('click', function () { if (state && state.canClaim) claimAs(false); });
     proBtn.addEventListener('click', function () {
       if (!state || !state.canClaim) return;
-      if (isPro()) claimAs(true); else openPremium();
+      var premium = typeof state.pro === 'boolean' ? state.pro : isPro();
+      if (premium) claimAs(true); else openPremium();
     });
 
     function load() {

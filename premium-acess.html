@@ -168,6 +168,10 @@
 <p id="subscribe-price-footer" class="text-sm font-medium text-onSurfaceVariant">
       Prices in your local currency · confirmed at checkout
     </p>
+<p class="text-sm font-semibold text-white mt-3 hidden" id="premium-status"></p>
+<button class="mt-3 text-sm font-bold text-white/70 underline underline-offset-4 hover:text-white transition-colors hidden" id="premium-cancel-btn" type="button">
+      Cancel current plan
+    </button>
 </main>
 <!-- END: Main Content -->
 <script src="js/api-client.js"></script>
@@ -278,9 +282,11 @@
       else { window.location.href = 'index.html'; }
     }
 
+    var hasActivePlan = false;
+
     // Render the plan prices from the DB-backed regional pricing object.
     function renderPrices(p) {
-      if (!p) return;
+      if (!p || hasActivePlan) return;
       var btn = document.getElementById('subscribe-price-btn');
       if (btn) btn.textContent = 'Subscribe for ' + p.currency_symbol + p.premium_price + '/month';
 
@@ -372,6 +378,7 @@
                 signature: payResp.razorpay_signature,
                 itemId: itemId
               }).then(function () {
+                try { localStorage.setItem('yours_plan', 'pro'); } catch (e) {}
                 showToast('Premium activated! Enjoy unlimited access. ✨');
                 setTimeout(goPrev, 1500);
               }).catch(function (err) {
@@ -389,10 +396,78 @@
         });
     }
 
+    function formatDate(value) {
+      if (!value) return '';
+      try {
+        return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      } catch (e) { return ''; }
+    }
+
+    function setActivePlan(sub) {
+      hasActivePlan = true;
+      var end = sub && sub.current_period_end ? formatDate(sub.current_period_end) : '';
+      var monthlyBtn = document.getElementById('premium-subscribe-btn');
+      var annualBtn = document.getElementById('premium-subscribe-annual-btn');
+      if (monthlyBtn) {
+        monthlyBtn.disabled = true;
+        monthlyBtn.classList.add('opacity-60', 'cursor-not-allowed');
+        monthlyBtn.classList.remove('hover:bg-surface-bright/90', 'active:scale-95');
+      }
+      if (annualBtn) {
+        annualBtn.disabled = true;
+        annualBtn.classList.add('opacity-60', 'cursor-not-allowed');
+        annualBtn.classList.remove('hover:bg-primary/90', 'active:scale-95');
+      }
+      var priceBtn = document.getElementById('subscribe-price-btn');
+      if (priceBtn) priceBtn.textContent = 'Premium active';
+      var annualLabel = document.getElementById('subscribe-price-annual-btn');
+      if (annualLabel) annualLabel.textContent = 'Premium active';
+      var annualSub = document.getElementById('subscribe-price-annual-sub');
+      if (annualSub) annualSub.textContent = '';
+      var statusEl = document.getElementById('premium-status');
+      if (statusEl) {
+        statusEl.textContent = end
+          ? 'Your Premium plan is active until ' + end + '.'
+          : 'Your Premium plan is active.';
+        statusEl.classList.remove('hidden');
+      }
+      var cancelBtn = document.getElementById('premium-cancel-btn');
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+    }
+
+    function loadSubscription() {
+      if (!USER_ID || !window.YoursAPI || !YoursAPI.getSubscription) return;
+      YoursAPI.getSubscription(USER_ID).then(function (res) {
+        var sub = res && res.subscription;
+        var active = res && typeof res.active === 'boolean'
+          ? res.active
+          : !!(sub && sub.status === 'active' && !sub.cancel_at_period_end &&
+            (!sub.current_period_end || new Date(sub.current_period_end).getTime() > Date.now()));
+        if (active) setActivePlan(sub);
+      }).catch(function () {});
+    }
+
+    function cancelPlan() {
+      if (!USER_ID) { showToast('Please sign in first.'); return; }
+      if (!window.confirm('Cancel your Premium plan? You will lose Premium access immediately and can subscribe again.')) return;
+      var btn = document.getElementById('premium-cancel-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Cancelling…'; }
+      YoursAPI.cancelSubscription(USER_ID).then(function () {
+        showToast('Premium plan cancelled.');
+        setTimeout(function () { window.location.reload(); }, 900);
+      }).catch(function (err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Cancel current plan'; }
+        showToast('Could not cancel plan: ' + (err.message || 'error'));
+      });
+    }
+
     var subscribeBtn = document.getElementById('premium-subscribe-btn');
     if (subscribeBtn) subscribeBtn.addEventListener('click', function () { purchase('premium_monthly'); });
     var annualBtn = document.getElementById('premium-subscribe-annual-btn');
     if (annualBtn) annualBtn.addEventListener('click', function () { purchase('premium_annual'); });
+    var cancelBtn = document.getElementById('premium-cancel-btn');
+    if (cancelBtn) cancelBtn.addEventListener('click', cancelPlan);
+    loadSubscription();
 
     // Prices come from the local catalog (instant, no network). The backend is
     // only consulted when the visitor taps a purchase button.

@@ -485,7 +485,7 @@ Delete account
         if (!uid) { showToast('Please sign in to restore purchases.'); return; }
         window.YoursAPI.getSubscription(uid).then(function (res) {
           var sub = res && res.subscription;
-          if (sub && (sub.plan_type === 'plus' || sub.plan_type === 'premium') && sub.status !== 'cancelled' && sub.status !== 'expired') {
+          if ((res && res.active) || (sub && (sub.plan_type === 'plus' || sub.plan_type === 'premium') && sub.status !== 'cancelled' && sub.status !== 'expired')) {
             showToast('Premium is already active on this account.');
           } else {
             showToast('No previous purchases found on this account.');
