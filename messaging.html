@@ -2004,7 +2004,7 @@
       ? YoursAPI.favoriteCharacter(USER_ID, CHARACTER.id)
       : YoursAPI.unfavoriteCharacter(USER_ID, CHARACTER.id);
     req.then(function () {
-      showToast(next ? ((CHARACTER.name || 'Character') + ' added to Favorites') : ((CHARACTER.name || 'Character') + ' removed from Favorites'));
+      showToast(next ? 'Added to favorites' : 'Removed from favorites');
     }).catch(function () {
       isFavorited = !next;
       updateFavoriteMenuUI();
