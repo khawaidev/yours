@@ -2,11 +2,45 @@
  * Yours AI Companion Platform - API Client Library
  * Connects Frontend HTML pages to Node.js / Supabase Backend Server
  */
-const API_BASE_URL =
-  window.LOCATION_API_BASE_URL ||
-  (/^(localhost|127\.0\.0\.1|10\.|192\.168\.)/.test(window.location.hostname || '')
-    ? 'http://' + (window.location.hostname || 'localhost') + ':5000/api/v1'
-    : 'https://yours-backend-e38m.onrender.com/api/v1');
+const BACKEND_URL_LAYERS = [
+  'https://yours-pc-api.khawain.in/api/v1',
+  'https://yours-phone-api.khawain.in/api/v1',
+  'https://yours-backend-e38m.onrender.com/api/v1',
+];
+
+function resolveBackendLayers() {
+  if (Array.isArray(window.LOCATION_API_BASE_URLS) && window.LOCATION_API_BASE_URLS.length) {
+    return window.LOCATION_API_BASE_URLS.slice();
+  }
+  if (window.LOCATION_API_BASE_URL) {
+    return [window.LOCATION_API_BASE_URL];
+  }
+  if (/^(localhost|127\.0\.0\.1|10\.|192\.168\.)/.test(window.location.hostname || '')) {
+    return ['http://' + (window.location.hostname || 'localhost') + ':5000/api/v1'];
+  }
+  return BACKEND_URL_LAYERS.slice();
+}
+
+const API_BASE_URL = resolveBackendLayers()[0];
+
+const SWITCHABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+const NON_SWITCHABLE_HTTP_STATUSES = new Set([400, 401, 403, 404, 409, 422]);
+
+function shouldSwitchOnStatus(status) {
+  if (SWITCHABLE_HTTP_STATUSES.has(status)) return true;
+  if (NON_SWITCHABLE_HTTP_STATUSES.has(status)) return false;
+  return status >= 500;
+}
+
+function shouldSwitchOnError(err, callerAborted) {
+  if (callerAborted) return false;
+  if (!err) return false;
+  if (typeof err.status === 'number') {
+    return shouldSwitchOnStatus(err.status);
+  }
+  // Network error / DNS failure / Connection refused / Timeout
+  return true;
+}
 
 /** True when `code` looks like a real ISO-3166-1 alpha-2 region. */
 function isCountryCode(code) {
@@ -86,35 +120,125 @@ class YoursAPI {
   }
 
   /**
-   * Helper to perform fetch requests
+   * Perform a fetch against backend layers in order (layer 1 -> 2 -> 3 -> 1 loop)
+   * and fail over only on network/timeout/5xx/408/429 errors.
    */
-  static async request(endpoint, options = {}) {
-    const url = `${API_BASE_URL}${endpoint}`;
+  static async _fetchWithFailover(endpoint, options = {}, { parseJson = true, includeJsonContentType = true } = {}) {
+    const layers = resolveBackendLayers();
+    const { timeoutMs: customTimeoutMs, signal: callerSignal, headers: optionHeaders, ...fetchOptions } = options;
     const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers,
+      ...(includeJsonContentType ? { 'Content-Type': 'application/json' } : {}),
+      ...optionHeaders,
     };
 
     // Attach the caller's session token so the backend can verify identity.
     const token = YoursAPI.getAccessToken();
-    if (token) headers.Authorization = 'Bearer ' + token;
+    if (token && !headers.Authorization) headers.Authorization = 'Bearer ' + token;
 
-    try {
-      const response = await fetch(url, { ...options, headers });
-      const data = await response.json();
-      if (!response.ok) {
-        const err = new Error(data.error || `HTTP error ${response.status}`);
-        err.status = response.status;
-        if (data.code) err.code = data.code;
-        if (data.balance !== undefined) err.balance = data.balance;
-        if (data.required !== undefined) err.required = data.required;
-        throw err;
+    const timeoutMs = typeof customTimeoutMs === 'number'
+      ? customTimeoutMs
+      : (endpoint.startsWith('/ai/') ? 90000 : 20000);
+
+    let layerIdx = 0; // Every request starts at the first layer
+    let lastErr = null;
+
+    for (let attempt = 0; attempt < layers.length; attempt++) {
+      const baseUrl = layers[layerIdx];
+      const url = `${baseUrl}${endpoint}`;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      let timedOut = false;
+      let callerAborted = false;
+      let onCallerAbort = null;
+
+      if (ctrl && callerSignal) {
+        if (callerSignal.aborted) {
+          callerAborted = true;
+          ctrl.abort(callerSignal.reason);
+        } else {
+          onCallerAbort = () => {
+            callerAborted = true;
+            ctrl.abort(callerSignal.reason);
+          };
+          callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+        }
       }
-      return data;
-    } catch (err) {
-      console.error(`API Error [${endpoint}]:`, err);
-      throw err;
+
+      const timer = ctrl && timeoutMs > 0
+        ? setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs)
+        : null;
+
+      try {
+        const response = await fetch(url, {
+          ...fetchOptions,
+          headers,
+          ...(ctrl ? { signal: ctrl.signal } : (callerSignal ? { signal: callerSignal } : {})),
+        });
+
+        if (!parseJson) {
+          if (!response.ok) {
+            const err = new Error(`HTTP error ${response.status}`);
+            err.status = response.status;
+            throw err;
+          }
+          return response;
+        }
+
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (parseErr) {
+          data = {};
+        }
+
+        if (!response.ok) {
+          const err = new Error((data && data.error) || `HTTP error ${response.status}`);
+          err.status = response.status;
+          if (data && data.code) err.code = data.code;
+          if (data && data.balance !== undefined) err.balance = data.balance;
+          if (data && data.required !== undefined) err.required = data.required;
+          throw err;
+        }
+
+        return data;
+      } catch (err) {
+        if (timedOut && err && err.name === 'AbortError') {
+          const timeoutErr = new Error(`Request timeout after ${timeoutMs}ms`);
+          timeoutErr.name = 'TimeoutError';
+          timeoutErr.isTimeout = true;
+          err = timeoutErr;
+        }
+        lastErr = err;
+
+        const canSwitch = shouldSwitchOnError(err, callerAborted);
+        if (!canSwitch || attempt === layers.length - 1) {
+          console.error(`API Error [${endpoint}] (${baseUrl}):`, err);
+          throw err;
+        }
+        const nextIdx = (layerIdx + 1) % layers.length;
+        console.warn(
+          `API layer ${layerIdx + 1} (${baseUrl}) failed for [${endpoint}], switching to layer ${nextIdx + 1} (${layers[nextIdx]}):`,
+          err && err.message ? err.message : err
+        );
+        layerIdx = nextIdx;
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (callerSignal && onCallerAbort) {
+          callerSignal.removeEventListener('abort', onCallerAbort);
+        }
+      }
     }
+
+    throw lastErr;
+  }
+
+  /**
+   * Helper to perform fetch requests
+   */
+  static async request(endpoint, options = {}) {
+    return this._fetchWithFailover(endpoint, options, {
+      parseJson: true,
+      includeJsonContentType: true,
+    });
   }
 
   // --- PRICING ---
@@ -556,13 +680,11 @@ class YoursAPI {
 
   /** Download legacy media bytes through the backend (CORS-safe). */
   static async fetchLegacyMedia(url) {
-    const base = (window.LOCATION_API_BASE_URL || API_BASE_URL).replace(/\/api\/v1\/?$/, '');
-    const full = base + '/api/v1/ai/migrate/fetch-media?url=' + encodeURIComponent(url);
-    const headers = {};
-    const token = YoursAPI.getAccessToken();
-    if (token) headers.Authorization = 'Bearer ' + token;
-    const res = await fetch(full, { headers });
-    if (!res.ok) throw new Error('Legacy media download failed (' + res.status + ')');
+    const res = await this._fetchWithFailover(
+      '/ai/migrate/fetch-media?url=' + encodeURIComponent(url),
+      {},
+      { parseJson: false, includeJsonContentType: false }
+    );
     return res.blob();
   }
 
@@ -764,10 +886,21 @@ class YoursAPI {
     });
   }
 
-  /** Build the live-call WebSocket URL from the REST base (ws://host:PORT/api/v1/calls/live). */
+  /** Return the ordered list of backend API base URLs (layer 1 -> 2 -> 3). */
+  static getBackendLayers() {
+    return resolveBackendLayers();
+  }
+
+  /** Build the ordered live-call WebSocket URLs from the backend layers. */
+  static getCallWebSocketUrls() {
+    return resolveBackendLayers().map(
+      (base) => base.replace(/^http/, 'ws').replace(/\/api\/v1\/?$/, '') + '/api/v1/calls/live'
+    );
+  }
+
+  /** Build the primary live-call WebSocket URL from the REST base (ws://host:PORT/api/v1/calls/live). */
   static getCallWebSocketUrl() {
-    const base = (window.LOCATION_API_BASE_URL || API_BASE_URL).replace(/^http/, 'ws').replace(/\/api\/v1\/?$/, '');
-    return base + '/api/v1/calls/live';
+    return YoursAPI.getCallWebSocketUrls()[0];
   }
 }
 

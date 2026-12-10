@@ -558,65 +558,82 @@ Continue
       return;
     }
     ensurePlaybackCtx();
-    var url = YoursAPI.getCallWebSocketUrl() + '?token=' + encodeURIComponent(token) +
-      '&characterId=' + encodeURIComponent(character.id);
-    ws = new WebSocket(url);
-    ws.onopen = function () {
-      setStatus('Connecting…');
-    };
-    ws.onmessage = function (ev) {
-      if (ended) return;
-      try {
-        var msg = JSON.parse(ev.data);
-      } catch (e) { return; }
-      if (msg.type === 'call_error') {
-        setStatus(msg.error || 'Call error');
-        return;
-      }
-      if (msg.type === 'connected') {
-        setStatus('Connecting call…');
-        return;
-      }
-      if (msg.type === 'model_switching') {
-        setStatus('Switching voice model…');
-        return;
-      }
-      if (msg.setupComplete) {
-        // The live session is actually ready — this is the real call start,
-        // not the earlier startCall() request. Stamp it for billing/display.
-        if (!liveStartedAt) liveStartedAt = Date.now();
-        callConnected = true;
-        setHoldEnabled(true);
-        setStatus('Connected');
-        showTranscript();
-        if (!startReportedPromise) {
-          startReportedPromise = Promise.resolve(startCallPromise).then(function () {
-            if (callId) return YoursAPI.markCallStarted(callId, userId, Date.now());
-          }).catch(function (err) {
-            console.warn('markCallStarted failed', err);
-          });
+    var wsUrls = (YoursAPI.getCallWebSocketUrls && YoursAPI.getCallWebSocketUrls()) || [YoursAPI.getCallWebSocketUrl()];
+    var wsLayerIdx = 0;
+
+    function openWsLayer() {
+      var opened = false;
+      var url = wsUrls[wsLayerIdx] + '?token=' + encodeURIComponent(token) +
+        '&characterId=' + encodeURIComponent(character.id);
+      ws = new WebSocket(url);
+      ws.onopen = function () {
+        opened = true;
+        setStatus('Connecting…');
+      };
+      ws.onmessage = function (ev) {
+        if (ended) return;
+        try {
+          var msg = JSON.parse(ev.data);
+        } catch (e) { return; }
+        if (msg.type === 'call_error') {
+          setStatus(msg.error || 'Call error');
+          return;
         }
-        return;
-      }
-      if (!msg.serverContent) return;
-      handleServerContent(msg.serverContent);
-    };
-    ws.onclose = function (ev) {
-      if (ended) return;
-      if (ev.reason === 'premium_required') {
-        setStatus('Premium required for voice calls');
-        setTimeout(function () { window.location.href = 'premium-acess.html'; }, 1000);
-        return;
-      }
-      if (ev.reason === 'insufficient_tokens') {
-        setStatus('Not enough Love Tokens (60/min)');
-        setTimeout(function () { window.location.href = 'recharge.html'; }, 1500);
-        return;
-      }
-      if (ev.reason === 'invalid_token') setStatus('Session expired — please sign in again.');
-      else if (!callEndedByUser) finishCall();
-    };
-    ws.onerror = function () {};
+        if (msg.type === 'connected') {
+          setStatus('Connecting call…');
+          return;
+        }
+        if (msg.type === 'model_switching') {
+          setStatus('Switching voice model…');
+          return;
+        }
+        if (msg.setupComplete) {
+          // The live session is actually ready — this is the real call start,
+          // not the earlier startCall() request. Stamp it for billing/display.
+          if (!liveStartedAt) liveStartedAt = Date.now();
+          callConnected = true;
+          setHoldEnabled(true);
+          setStatus('Connected');
+          showTranscript();
+          if (!startReportedPromise) {
+            startReportedPromise = Promise.resolve(startCallPromise).then(function () {
+              if (callId) return YoursAPI.markCallStarted(callId, userId, Date.now());
+            }).catch(function (err) {
+              console.warn('markCallStarted failed', err);
+            });
+          }
+          return;
+        }
+        if (!msg.serverContent) return;
+        handleServerContent(msg.serverContent);
+      };
+      ws.onclose = function (ev) {
+        if (ended) return;
+        if (ev.reason === 'premium_required') {
+          setStatus('Premium required for voice calls');
+          setTimeout(function () { window.location.href = 'premium-acess.html'; }, 1000);
+          return;
+        }
+        if (ev.reason === 'insufficient_tokens') {
+          setStatus('Not enough Love Tokens (60/min)');
+          setTimeout(function () { window.location.href = 'recharge.html'; }, 1500);
+          return;
+        }
+        if (ev.reason === 'invalid_token') {
+          setStatus('Session expired — please sign in again.');
+          return;
+        }
+        if (!opened && wsLayerIdx + 1 < wsUrls.length && !callEndedByUser) {
+          wsLayerIdx += 1;
+          openWsLayer();
+          return;
+        }
+        if (!callEndedByUser) finishCall();
+      };
+      ws.onerror = function () {};
+    }
+
+    openWsLayer();
   }
 
   var callEndedByUser = false;
@@ -928,10 +945,12 @@ Continue
 
   // End the call when the app/page goes away. `keepalive` lets the request
   // outlive the document (sendBeacon cannot attach the auth header).
-  var apiBase = (window.LOCATION_API_BASE_URL ||
-    (/^(localhost|127\.0\.0\.1|10\.|192\.168\.)/.test(window.location.hostname || '')
-      ? 'http://' + (window.location.hostname || 'localhost') + ':5000/api/v1'
-      : 'https://yours-backend-e38m.onrender.com/api/v1'));
+  var apiBase = (window.YoursAPI && YoursAPI.getBackendLayers)
+    ? YoursAPI.getBackendLayers()[0]
+    : (window.LOCATION_API_BASE_URL ||
+      (/^(localhost|127\.0\.0\.1|10\.|192\.168\.)/.test(window.location.hostname || '')
+        ? 'http://' + (window.location.hostname || 'localhost') + ':5000/api/v1'
+        : 'https://yours-pc-api.khawain.in/api/v1'));
   var exitEndSent = false;
   function endCallOnExit() {
     if (ended || exitEndSent || !callId || !userId) return;
