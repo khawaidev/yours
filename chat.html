@@ -581,7 +581,7 @@
         try {
           var res = await supabase
             .from('characters')
-            .select('id,name,age,about,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+            .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
             .in('id', ids);
           (res.data || []).forEach(function (c) { charsById[c.id] = c; });
         } catch (e) { /* offline: rows without a character are skipped */ }

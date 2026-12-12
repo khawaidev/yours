@@ -856,6 +856,7 @@
   var CHARACTER = {
     id: null,
     name: 'Elsa',
+    first_message: null,
     avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA8W8C6ozSv-X3_dsYCoFEdI23dQEZXr2pLYztz_LZlP41w6_bEDaQeDRptfw1NRtFdXMcpo_PVzS0Zywfj-ORdgRlgHfRjWAgJ81RGiGmf5sc3jx8PxvqJaInfO4nM2l2u-Qfu1dKhFj5PhwZXc0CRDqIWpFe8ohZLzKD00v9hh3N3pKCrVVKSAjVJ7zWmwghrZm8uVW2gkaWfrVOuyMkvm8yQKI1F90SJe87CEDT-7YTvns1VcTBiOQ'
   };
 
@@ -897,6 +898,7 @@
     if (!c) return;
     CHARACTER.id = c.id || CHARACTER.id || null;
     CHARACTER.name = c.name || CHARACTER.name;
+    if (c.first_message != null) CHARACTER.first_message = c.first_message;
     // Keep every field the call page needs to rebuild the backdrop/avatar
     // after returning from a call (the sessionStorage snapshot is rebuilt
     // from this object, so dropping fields here breaks the bg + profile pic).
@@ -2387,7 +2389,7 @@
       .catch(function (err) {
         console.error('chat load failed:', err);
         if (!chatArea.childNodes.length) {
-          addCharacterMessage('Hey, I\'m ' + CHARACTER.name + '. I\'m so happy you found me — tell me about your day! 💕', true);
+          addCharacterMessage(CHARACTER.first_message || ('Hey, I\'m ' + CHARACTER.name + '. I\'m so happy you found me — tell me about your day! 💕'), true);
         }
         showLastCallBubble();
       })
@@ -2423,7 +2425,7 @@
     // Fallback: first active character, so the page never shows an empty shell.
     supabase
       .from('characters')
-      .select('id,name,age,about,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+      .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
       .eq('is_active', true)
       .order('created_at', { ascending: true })
       .limit(1)

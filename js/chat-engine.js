@@ -595,9 +595,12 @@
   ChatEngine.prototype.seedIfEmpty = async function (greeting) {
     var count = await window.LocalStore.countMessages(this.conversation.id);
     if (count > 0) return false;
+    var characterGreeting = this.character && this.character.first_message
+      ? String(this.character.first_message).trim()
+      : '';
     await this._persistMessage({
       role: 'character',
-      content: greeting || ('Hey, I\'m ' + (this.character.name || 'here') + '. I\'m so happy you found me — tell me about your day! 💕'),
+      content: greeting || characterGreeting || ('Hey, I\'m ' + (this.character.name || 'here') + '. I\'m so happy you found me — tell me about your day! 💕'),
       kind: 'text',
     });
     this.emit('render', await this.load());
@@ -612,7 +615,10 @@
       await window.LocalStore.updateConversation(this.conversation.id, { characterSnapshot: this.character });
     }
     this.releaseUrls();
-    await this.seedIfEmpty('Fresh start... what shall we talk about? ✨');
+    var firstMessage = this.character && this.character.first_message
+      ? String(this.character.first_message).trim()
+      : '';
+    await this.seedIfEmpty(firstMessage || 'Fresh start... what shall we talk about? ✨');
   };
 
   ChatEngine.prototype.destroy = function () {

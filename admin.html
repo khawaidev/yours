@@ -236,6 +236,11 @@ select.field-input option { background: #fff; color: #000; }
       <textarea class="field-input" id="char-about" placeholder="Marketing exec who believes the best things in life come with experience 😉" rows="3"></textarea>
     </div>
     <div>
+      <label class="field-label" for="char-first-message">First message <span class="text-gray-500">(optional)</span></label>
+      <textarea class="field-input" id="char-first-message" placeholder="Hey… I was hoping you'd show up 😉" rows="3"></textarea>
+      <p class="text-xs text-gray-500 mt-1">The opening bubble the character sends the first time someone chats with them. Leave blank for the default greeting.</p>
+    </div>
+    <div>
       <label class="field-label" for="char-voice">Fish Audio voice</label>
       <select class="field-input" id="char-voice"></select>
       <div class="flex items-center gap-2 mt-2">
@@ -672,6 +677,7 @@ select.field-input option { background: #fff; color: #000; }
     var gender = document.getElementById('char-gender').value;
     var age = parseInt(document.getElementById('char-age').value, 10);
     var about = document.getElementById('char-about').value.trim();
+    var firstMessage = document.getElementById('char-first-message').value.trim();
     var voiceId = document.getElementById('char-voice').value.trim();
     var art = document.getElementById('char-art').value;
     var msgStyle = document.getElementById('char-msgstyle').value;
@@ -697,6 +703,7 @@ select.field-input option { background: #fff; color: #000; }
         gender: gender,
         age: age,
         about: about,
+        first_message: firstMessage || null,
         circular_profile_image_url: uploadedProfileUrl,
         art_style: art,
         message_style: msgStyle,
@@ -740,7 +747,7 @@ select.field-input option { background: #fff; color: #000; }
   });
 
   function clearForm() {
-    ['char-name','char-age','char-about'].forEach(function (id) {
+    ['char-name','char-age','char-about','char-first-message'].forEach(function (id) {
       document.getElementById(id).value = '';
     });
     document.getElementById('char-voice').value = '';
@@ -897,6 +904,7 @@ select.field-input option { background: #fff; color: #000; }
           '</div>' +
         '</div>' +
         '<div><label class="field-label">About <span class="text-gray-500">— not in the local JSON; blank keeps the current one</span></label><textarea class="field-input" data-field="about" rows="2" placeholder="Leave blank to keep the current about"></textarea></div>' +
+        '<div><label class="field-label">First message <span class="text-gray-500">— loaded from Supabase when the panel opens</span></label><textarea class="field-input" data-field="first_message" rows="2" placeholder="Opening message the character sends first (blank uses the default greeting)"></textarea></div>' +
         '<div class="inline-row">' +
           '<div><label class="field-label">Feed media <span class="text-gray-500">— blank keeps current</span></label><input class="field-input" data-field="feed_file" type="file" accept="image/*,video/mp4"></div>' +
           '<div><label class="field-label">Profile image <span class="text-gray-500">— blank keeps current</span></label><input class="field-input" data-field="profile_file" type="file" accept="image/*"></div>' +
@@ -1003,29 +1011,41 @@ select.field-input option { background: #fff; color: #000; }
   async function hydrateVoiceForPanel(id, panel) {
     var entry = indexEntries.filter(function (e) { return e.id === id; })[0];
     var sel = panel.querySelector('[data-field="voice_id"]');
-    if (!sel) return;
     var label = panel.querySelector('[data-voice-id-label]');
+    var firstInput = panel.querySelector('[data-field="first_message"]');
+    var needsVoice = !!sel && !(entry && entry.voice_id);
 
-    if (entry && entry.voice_id) {
+    if (sel && entry && entry.voice_id) {
       sel.value = entry.voice_id;
       if (label) label.textContent = sel.value;
-      return;
     }
+
+    // first_message is not kept in the local JSON index, so always read it
+    // live. Older index rows also lack voice_id, which we backfill in the
+    // same request.
+    if (!needsVoice && !firstInput) return;
 
     try {
       var client = getClient();
-      var { data, error } = await client.from('characters').select('voice_id').eq('id', id).single();
+      var cols = needsVoice && sel ? (firstInput ? 'voice_id,first_message' : 'voice_id') : 'first_message';
+      var { data, error } = await client.from('characters').select(cols).eq('id', id).single();
       if (error || !data) return;
-      var current = data.voice_id || '';
-      if (current && !sel.querySelector('option[value="' + current + '"]')) {
-        var opt = document.createElement('option');
-        opt.value = current;
-        opt.textContent = current + ' (not in catalog)';
-        sel.appendChild(opt);
+      if (needsVoice && sel) {
+        var current = data.voice_id || '';
+        if (current && !sel.querySelector('option[value="' + current + '"]')) {
+          var opt = document.createElement('option');
+          opt.value = current;
+          opt.textContent = current + ' (not in catalog)';
+          sel.appendChild(opt);
+        }
+        sel.value = current;
+        if (label) label.textContent = current;
+        if (entry) entry.voice_id = current;
       }
-      sel.value = current;
-      if (label) label.textContent = current;
-      if (entry) entry.voice_id = current;
+      if (firstInput) {
+        firstInput.value = data.first_message || '';
+        panel.setAttribute('data-first-message-loaded', '1');
+      }
     } catch (e) {
       // Keys may be unavailable; keep the placeholder so nothing is overwritten.
     }
@@ -1065,6 +1085,7 @@ select.field-input option { background: #fff; color: #000; }
     var personality = field('personality');
     var voiceId = field('voice_id');
     var about = field('about').trim();
+    var firstMessage = field('first_message').trim();
     var feedFile = panel.querySelector('[data-field="feed_file"]').files[0] || null;
     var profileFile = panel.querySelector('[data-field="profile_file"]').files[0] || null;
 
@@ -1098,6 +1119,11 @@ select.field-input option { background: #fff; color: #000; }
       // About is not stored in the local index, so an empty box means "keep
       // whatever Supabase already has".
       if (about) updates.about = about;
+      // first_message is hydrated from Supabase when the panel opens; only
+      // write it once that succeeded (so a failed lookup cannot wipe it).
+      if (firstMessage || panel.getAttribute('data-first-message-loaded') === '1') {
+        updates.first_message = firstMessage || null;
+      }
 
       if (profileFile) {
         var profileMime = profileFile.type || 'image/jpeg';

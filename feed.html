@@ -711,7 +711,7 @@
       if (!chars) {
         var { data: sbChars } = await supabase
           .from('characters')
-          .select('id,name,age,about,gender,personality,message_style,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+          .select('id,name,age,about,first_message,gender,personality,message_style,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
           .eq('is_active', true);
         chars = sbChars;
       }

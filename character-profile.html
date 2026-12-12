@@ -667,7 +667,7 @@
         // call pages are partial ({id,name,avatar}) and miss bio/age/gender.
         supabase
           .from('characters')
-          .select('id,name,age,about,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+          .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
           .eq('id', id)
           .maybeSingle()
           .then(function (res) {
@@ -698,7 +698,7 @@
       } else {
         supabase
           .from('characters')
-          .select('id,name,age,about,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+          .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
           .eq('is_active', true)
           .order('created_at', { ascending: true })
           .limit(1)
