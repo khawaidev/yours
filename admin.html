@@ -187,12 +187,6 @@ select.field-input option { background: #fff; color: #000; }
       </div>
     </div>
 
-    <label class="flex items-center gap-3 cursor-pointer select-none" for="char-verified">
-      <input class="sr-only peer" id="char-verified" type="checkbox">
-      <span class="relative w-11 h-6 rounded-full bg-white/15 transition-colors peer-checked:bg-[#1d9bf0] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5"></span>
-      <span class="text-sm text-gray-300">Verified <span class="text-gray-500">— shows a blue badge with a white tick next to the age</span></span>
-    </label>
-
     <div>
       <label class="field-label" for="char-feed-file">Feed media <span class="text-gray-500">(image or MP4 video, max 5 MB)</span></label>
       <input class="field-input" id="char-feed-file" accept="image/*,video/mp4" type="file">
@@ -242,9 +236,13 @@ select.field-input option { background: #fff; color: #000; }
       <textarea class="field-input" id="char-about" placeholder="Marketing exec who believes the best things in life come with experience 😉" rows="3"></textarea>
     </div>
     <div>
-      <label class="field-label" for="char-voice">ElevenLabs voice ID</label>
-      <input class="field-input" id="char-voice" placeholder="e.g. 21m00Tcm4TlvDq8ikWAM" type="text">
-      <p class="text-xs text-gray-500 mt-1">Paste the ElevenLabs voice id here. Not auto-assigned — used later by the TTS API.</p>
+      <label class="field-label" for="char-voice">Fish Audio voice</label>
+      <select class="field-input" id="char-voice"></select>
+      <div class="flex items-center gap-2 mt-2">
+        <button class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 active:scale-95 transition-transform" id="char-voice-preview" data-voice-preview type="button">▶ Preview voice</button>
+        <span class="text-xs text-gray-500 font-mono truncate" id="char-voice-id"></span>
+      </div>
+      <p class="text-xs text-gray-500 mt-1">Pick a Fish Audio voice. Every voice has a name and a short preview clip.</p>
     </div>
     <div class="inline-row">
       <div>
@@ -279,7 +277,7 @@ select.field-input option { background: #fff; color: #000; }
   <h2 class="text-base font-bold mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-blue-400 inline-block"></span> Existing characters</h2>
   <div class="relative mb-3">
     <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
-    <input class="field-input" id="char-search" style="padding-left:2.4rem" placeholder="Search name, age, personality, art style, gender, verified…" type="search" autocomplete="off">
+    <input class="field-input" id="char-search" style="padding-left:2.4rem" placeholder="Search name, age, personality, art style, gender…" type="search" autocomplete="off">
   </div>
   <div class="flex items-center justify-between mb-2">
     <p class="text-xs text-gray-500" id="char-list-meta">Loading…</p>
@@ -301,16 +299,18 @@ select.field-input option { background: #fff; color: #000; }
 <!-- Toast notification -->
 <div class="toast" id="toast"></div>
 
+<!-- Single shared player for Fish Audio voice previews. -->
+<audio id="voice-preview-audio" preload="none"></audio>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Fish Audio ID → name + local preview clip catalog. -->
+<script src="js/voice-catalog.js"></script>
 <!-- Local-only keys (gitignored). If admin.config.js is missing the page still
      works: prefill comes from localStorage and the fields can be typed in. -->
 <script src="admin.config.js"></script>
 <script>
 (function () {
   var KEYS = 'yours_admin_keys';
-
-  // Twitter-style verified seal: blue burst + white tick.
-  var VERIFIED_BADGE = '<svg viewBox="0 0 24 24" width="17" height="17" style="display:inline-block;vertical-align:-3px;margin-left:4px" role="img" aria-label="Verified"><path fill="#1d9bf0" d="M12 1.6l2.9 2 3.5-.5 1.3 3.3 3.3 1.3-.5 3.5 2 2.9-2 2.9.5 3.5-3.3 1.3-1.3 3.3-3.5-.5-2.9 2-2.9-2-3.5.5-1.3-3.3L1.1 19l.5-3.5-2-2.9 2-2.9-.5-3.5L4.4 4.9l1.3-3.3 3.5.5z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8 12.2l2.6 2.6 5.2-5.4"/></svg>';
 
   // Prefill order: this browser's saved keys, then admin.config.js (local,
   // gitignored, generated from yours-backend/.env). The service role key
@@ -366,6 +366,97 @@ select.field-input option { background: #fff; color: #000; }
     statusMsg.style.display = 'block';
     statusMsg.textContent = text;
     statusMsg.className = 'status-msg ' + (ok ? 'bg-green-500/15 text-green-300 border border-green-500/30' : 'bg-red-500/15 text-red-300 border border-red-500/30');
+  }
+
+  // ---- Fish Audio voice catalog + preview ----
+  var voicePreviewAudio = document.getElementById('voice-preview-audio');
+
+  function fishVoices() {
+    return Array.isArray(window.FISH_VOICES) ? window.FISH_VOICES : [];
+  }
+
+  function fishVoiceById(id) {
+    var voices = fishVoices();
+    for (var i = 0; i < voices.length; i++) {
+      if (voices[i].id === id) return voices[i];
+    }
+    return null;
+  }
+
+  function fishVoiceOptionText(v) {
+    return v.name + ' · ' + v.id.slice(0, 8);
+  }
+
+  function fishVoiceOptionsHtml(selected, placeholder) {
+    var voices = fishVoices();
+    var html = '';
+    if (placeholder) {
+      html += '<option value=""' + (!selected ? ' selected' : '') + '>' + esc(placeholder) + '</option>';
+    }
+    voices.forEach(function (v) {
+      html += '<option value="' + esc(v.id) + '"' + (v.id === selected ? ' selected' : '') + '>' +
+        esc(fishVoiceOptionText(v)) + '</option>';
+    });
+    // Keep a legacy/custom ID selectable instead of silently clearing it.
+    if (selected && !fishVoiceById(selected)) {
+      html += '<option value="' + esc(selected) + '" selected>' + esc(selected) + ' (not in catalog)</option>';
+    }
+    return html;
+  }
+
+  function populateMainVoiceSelect() {
+    var sel = document.getElementById('char-voice');
+    if (!sel) return;
+    sel.innerHTML = fishVoiceOptionsHtml(sel.value, 'Select a voice…');
+    updateMainVoiceHint();
+  }
+
+  function updateMainVoiceHint() {
+    var sel = document.getElementById('char-voice');
+    var idEl = document.getElementById('char-voice-id');
+    if (idEl) idEl.textContent = sel ? (sel.value || '') : '';
+  }
+
+  function previewSelectForButton(btn) {
+    var wrap = btn && btn.closest ? btn.closest('[data-voice-picker]') : null;
+    return wrap ? wrap.querySelector('[data-field="voice_id"]') : document.getElementById('char-voice');
+  }
+
+  function refreshVoicePreviewButtons() {
+    var playingId = voicePreviewAudio ? (voicePreviewAudio.dataset.voiceId || '') : '';
+    document.querySelectorAll('[data-voice-preview]').forEach(function (btn) {
+      var sel = previewSelectForButton(btn);
+      var id = sel ? sel.value : '';
+      btn.textContent = (playingId && id === playingId && voicePreviewAudio && !voicePreviewAudio.paused)
+        ? '❚❚ Pause preview'
+        : '▶ Preview voice';
+    });
+  }
+
+  function playVoicePreview(id, btn) {
+    if (!id) { showToast('Select a voice first.'); return; }
+    var voice = fishVoiceById(id);
+    if (!voice) { showToast('This voice has no local preview clip.'); return; }
+    if (!voicePreviewAudio) return;
+    if (voicePreviewAudio.dataset.voiceId === id && !voicePreviewAudio.paused) {
+      voicePreviewAudio.pause();
+      return;
+    }
+    voicePreviewAudio.pause();
+    voicePreviewAudio.dataset.voiceId = id;
+    voicePreviewAudio.src = voice.file;
+    var played = voicePreviewAudio.play();
+    if (played && played.catch) {
+      played.catch(function () {
+        showToast('Could not play preview. Is the local fish-audio-voice-ids folder present?');
+      });
+    }
+  }
+
+  if (voicePreviewAudio) {
+    voicePreviewAudio.addEventListener('play', refreshVoicePreviewButtons);
+    voicePreviewAudio.addEventListener('pause', refreshVoicePreviewButtons);
+    voicePreviewAudio.addEventListener('ended', refreshVoicePreviewButtons);
   }
 
   document.getElementById('test-conn-btn').addEventListener('click', async function () {
@@ -589,7 +680,7 @@ select.field-input option { background: #fff; color: #000; }
     if (!name) { showStatus('Name is required.', false); return; }
     if (!uploadedFeedUrl) { showStatus('Upload the images in Step 1 first.', false); return; }
     if (!uploadedProfileUrl) { showStatus('Upload the images in Step 1 first.', false); return; }
-    if (!voiceId) { showStatus('ElevenLabs voice id is required.', false); return; }
+    if (!voiceId) { showStatus('Select a Fish Audio voice.', false); return; }
     if (isNaN(age) || age < 18 || age > 99) { showStatus('Age must be 18–99.', false); return; }
 
     var btn = document.getElementById('submit-btn');
@@ -611,8 +702,7 @@ select.field-input option { background: #fff; color: #000; }
         message_style: msgStyle,
         personality: personality,
         voice_id: voiceId,
-        is_active: true,
-        verified: document.getElementById('char-verified').checked
+        is_active: true
       }).select('id').single();
       if (charErr) throw charErr;
 
@@ -628,7 +718,6 @@ select.field-input option { background: #fff; color: #000; }
       overlay.style.display = 'none';
       btn.innerHTML = 'Add character';
       btn.disabled = false;
-      var newVerified = document.getElementById('char-verified').checked;
       clearForm();
       showToast('Character "' + name + '" added! ✨');
       statusMsg.style.display = 'none';
@@ -640,7 +729,7 @@ select.field-input option { background: #fff; color: #000; }
         art_style: art,
         gender: gender,
         personality: personality,
-        verified: newVerified
+        voice_id: voiceId
       });
     } catch (err) {
       overlay.style.display = 'none';
@@ -651,10 +740,11 @@ select.field-input option { background: #fff; color: #000; }
   });
 
   function clearForm() {
-    ['char-name','char-age','char-about','char-voice'].forEach(function (id) {
+    ['char-name','char-age','char-about'].forEach(function (id) {
       document.getElementById(id).value = '';
     });
-    document.getElementById('char-verified').checked = false;
+    document.getElementById('char-voice').value = '';
+    updateMainVoiceHint();
     feedFileInput.value = '';
     profileFileInput.value = '';
     feedDataUrl = null;
@@ -757,7 +847,8 @@ select.field-input option { background: #fff; color: #000; }
 
   // Free-text search across every field stored in the local index.
   function indexMatches(e, q) {
-    var hay = [e.full_name, e.age, e.art_style, e.gender, e.personality, e.verified ? 'verified' : 'unverified']
+    var voice = e.voice_id ? fishVoiceById(e.voice_id) : null;
+    var hay = [e.full_name, e.age, e.art_style, e.gender, e.personality, e.voice_id, voice ? voice.name : '']
       .join(' ').toLowerCase();
     return q.split(/\s+/).filter(Boolean).every(function (token) { return hay.indexOf(token) !== -1; });
   }
@@ -773,13 +864,12 @@ select.field-input option { background: #fff; color: #000; }
   }
 
   function characterRow(e) {
-    var verified = e.verified === true;
     var id = esc(e.id);
     return '<div class="pop-in rounded-xl bg-white/5 border border-white/10 overflow-hidden">' +
       '<div class="flex items-center justify-between gap-2 p-3">' +
         '<div class="min-w-0">' +
-          '<div class="font-semibold flex items-center truncate">' + esc(e.full_name) + (verified ? VERIFIED_BADGE : '') + '</div>' +
-          '<div class="text-gray-500 text-xs truncate capitalize">' + esc(e.gender || '—') + ' · ' + (e.age == null ? '—' : esc(e.age)) + ' · ' + esc(e.personality || '—') + ' · ' + esc(e.art_style || '—') + ' · ' + (verified ? 'verified' : 'unverified') + '</div>' +
+          '<div class="font-semibold flex items-center truncate">' + esc(e.full_name) + '</div>' +
+          '<div class="text-gray-500 text-xs truncate capitalize">' + esc(e.gender || '—') + ' · ' + (e.age == null ? '—' : esc(e.age)) + ' · ' + esc(e.personality || '—') + ' · ' + esc(e.art_style || '—') + '</div>' +
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0">' +
           '<button class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 active:scale-95 transition-transform" data-edit="' + id + '" type="button">Edit</button>' +
@@ -797,7 +887,14 @@ select.field-input option { background: #fff; color: #000; }
         '</div>' +
         '<div class="inline-row">' +
           '<div><label class="field-label">Personality</label><select class="field-input" data-field="personality">' + selectOptions('char-personality', e.personality) + '</select></div>' +
-          '<div><label class="field-label">Verified</label><select class="field-input" data-field="verified"><option value="true"' + (verified ? ' selected' : '') + '>Verified</option><option value="false"' + (verified ? '' : ' selected') + '>Unverified</option></select></div>' +
+        '</div>' +
+        '<div data-voice-picker>' +
+          '<label class="field-label">Fish Audio voice</label>' +
+          '<select class="field-input" data-field="voice_id">' + fishVoiceOptionsHtml(e.voice_id || '', 'Select a voice…') + '</select>' +
+          '<div class="flex items-center gap-2 mt-2">' +
+            '<button class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 active:scale-95 transition-transform" data-voice-preview type="button">▶ Preview voice</button>' +
+            '<span class="text-xs text-gray-500 font-mono truncate" data-voice-id-label>' + esc(e.voice_id || '') + '</span>' +
+          '</div>' +
         '</div>' +
         '<div><label class="field-label">About <span class="text-gray-500">— not in the local JSON; blank keeps the current one</span></label><textarea class="field-input" data-field="about" rows="2" placeholder="Leave blank to keep the current about"></textarea></div>' +
         '<div class="inline-row">' +
@@ -844,7 +941,10 @@ select.field-input option { background: #fff; color: #000; }
         var willOpen = panel.classList.contains('hidden');
         panel.classList.toggle('hidden', !willOpen);
         btn.textContent = willOpen ? 'Close' : 'Edit';
-        if (willOpen) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (willOpen) {
+          hydrateVoiceForPanel(btn.getAttribute('data-edit'), panel);
+          panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
       });
     });
     list.querySelectorAll('[data-cancel]').forEach(function (btn) {
@@ -897,6 +997,59 @@ select.field-input option { background: #fff; color: #000; }
     };
   }
 
+  // Older local-index rows do not store voice_id, so read the live character
+  // row the first time its edit panel is opened. The picked value is then kept
+  // in the index by the next save.
+  async function hydrateVoiceForPanel(id, panel) {
+    var entry = indexEntries.filter(function (e) { return e.id === id; })[0];
+    var sel = panel.querySelector('[data-field="voice_id"]');
+    if (!sel) return;
+    var label = panel.querySelector('[data-voice-id-label]');
+
+    if (entry && entry.voice_id) {
+      sel.value = entry.voice_id;
+      if (label) label.textContent = sel.value;
+      return;
+    }
+
+    try {
+      var client = getClient();
+      var { data, error } = await client.from('characters').select('voice_id').eq('id', id).single();
+      if (error || !data) return;
+      var current = data.voice_id || '';
+      if (current && !sel.querySelector('option[value="' + current + '"]')) {
+        var opt = document.createElement('option');
+        opt.value = current;
+        opt.textContent = current + ' (not in catalog)';
+        sel.appendChild(opt);
+      }
+      sel.value = current;
+      if (label) label.textContent = current;
+      if (entry) entry.voice_id = current;
+    } catch (e) {
+      // Keys may be unavailable; keep the placeholder so nothing is overwritten.
+    }
+  }
+
+  function wireVoiceListEvents() {
+    var list = document.getElementById('char-list');
+    if (!list) return;
+    list.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-voice-preview]') : null;
+      if (!btn) return;
+      var sel = previewSelectForButton(btn);
+      playVoicePreview(sel ? sel.value : '', btn);
+    });
+    list.addEventListener('change', function (ev) {
+      var sel = ev.target && ev.target.closest ? ev.target.closest('[data-field="voice_id"]') : null;
+      if (!sel) return;
+      var wrap = sel.closest('[data-voice-picker]');
+      var label = wrap ? wrap.querySelector('[data-voice-id-label]') : null;
+      if (label) label.textContent = sel.value;
+      refreshVoicePreviewButtons();
+    });
+  }
+
   async function saveCharacterFromPanel(id) {
     var panel = document.querySelector('[data-edit-panel="' + id + '"]');
     if (!panel) return;
@@ -910,13 +1063,14 @@ select.field-input option { background: #fff; color: #000; }
     var gender = field('gender');
     var artStyle = field('art_style');
     var personality = field('personality');
-    var verified = field('verified') === 'true';
+    var voiceId = field('voice_id');
     var about = field('about').trim();
     var feedFile = panel.querySelector('[data-field="feed_file"]').files[0] || null;
     var profileFile = panel.querySelector('[data-field="profile_file"]').files[0] || null;
 
     if (!name) { showToast('Name is required.'); return; }
     if (isNaN(age) || age < 18 || age > 99) { showToast('Age must be 18–99.'); return; }
+    if (!voiceId) { showToast('Select a Fish Audio voice.'); return; }
     if (feedFile) {
       var feedErr = feedFileError(feedFile);
       if (feedErr) { showToast(feedErr); return; }
@@ -939,7 +1093,7 @@ select.field-input option { background: #fff; color: #000; }
         gender: gender,
         art_style: artStyle,
         personality: personality,
-        verified: verified
+        voice_id: voiceId
       };
       // About is not stored in the local index, so an empty box means "keep
       // whatever Supabase already has".
@@ -987,7 +1141,7 @@ select.field-input option { background: #fff; color: #000; }
         art_style: artStyle,
         gender: gender,
         personality: personality,
-        verified: verified
+        voice_id: voiceId
       });
 
       panel.classList.add('hidden');
@@ -1001,6 +1155,22 @@ select.field-input option { background: #fff; color: #000; }
   }
 
   loadKeys();
+  populateMainVoiceSelect();
+  var mainVoiceSel = document.getElementById('char-voice');
+  var mainVoiceBtn = document.getElementById('char-voice-preview');
+  if (mainVoiceSel) {
+    mainVoiceSel.addEventListener('change', function () {
+      updateMainVoiceHint();
+      refreshVoicePreviewButtons();
+    });
+  }
+  if (mainVoiceBtn) {
+    mainVoiceBtn.addEventListener('click', function () {
+      playVoicePreview(mainVoiceSel ? mainVoiceSel.value : '', mainVoiceBtn);
+    });
+  }
+  wireVoiceListEvents();
+
   // Search + export wiring for the local character index.
   document.getElementById('char-search').addEventListener('input', function () {
     searchQuery = this.value;

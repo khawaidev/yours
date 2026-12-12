@@ -1,0 +1,36 @@
+/* Fish Audio voice catalog for the admin voice picker.
+ * Generated from the local fish-audio-voice-ids/ preview folder.
+ * The preview MP3s stay local (see .gitignore); only IDs and names ship.
+ */
+window.FISH_VOICES = [
+  { id: '84aadb575ed74e9aa44ba7ab8619d1a1', name: "Ada Wong Fish", file: 'fish-audio-voice-ids/84aadb575ed74e9aa44ba7ab8619d1a1.mp3' },
+  { id: 'f48d143a59a946ab87c0130fd081f349', name: "Anime Mommy High Pitch", file: 'fish-audio-voice-ids/f48d143a59a946ab87c0130fd081f349.mp3' },
+  { id: 'f05d7267614f42369c87f58a1c4a8d28', name: "Annabela Soft Fish", file: 'fish-audio-voice-ids/f05d7267614f42369c87f58a1c4a8d28.mp3' },
+  { id: 'a66f3b332ef04fd083e2e95e99154c08', name: "Aurora Mommy Sexyy", file: 'fish-audio-voice-ids/a66f3b332ef04fd083e2e95e99154c08.mp3' },
+  { id: 'a5634b6593954b8bafdc86f0dfafb38a', name: "Azula Black Mature", file: 'fish-audio-voice-ids/a5634b6593954b8bafdc86f0dfafb38a.mp3' },
+  { id: '109e27449de94aa5bcc1e44857d0563b', name: "Calm Mommy", file: 'fish-audio-voice-ids/109e27449de94aa5bcc1e44857d0563b.mp3' },
+  { id: '2c8d685e6293455b93d626bc82f5ad07', name: "Clair Redfeild Young Cool", file: 'fish-audio-voice-ids/2c8d685e6293455b93d626bc82f5ad07.mp3' },
+  { id: 'bf5bc49aa8d040aaa44a1aab56ac6013', name: "Cute Japanese Accent", file: 'fish-audio-voice-ids/bf5bc49aa8d040aaa44a1aab56ac6013.mp3' },
+  { id: '98655a12fa944e26b274c535e5e03842', name: "E Girl Fishaudio21pro", file: 'fish-audio-voice-ids/98655a12fa944e26b274c535e5e03842.mp3' },
+  { id: 'bd08be872bc440918674af072944ba12', name: "Furina", file: 'fish-audio-voice-ids/bd08be872bc440918674af072944ba12.mp3' },
+  { id: '638295ec5a054ad29a1a1e63c0f5ecbc', name: "Hinata", file: 'fish-audio-voice-ids/638295ec5a054ad29a1a1e63c0f5ecbc.mp3' },
+  { id: '86eded75c8fb42d8b1784c0def010259', name: "Ino Yamanaka Young Cheerfull", file: 'fish-audio-voice-ids/86eded75c8fb42d8b1784c0def010259.mp3' },
+  { id: '6ab4c6b0f37f4243a99046478647be94', name: "Jade Fishaudio", file: 'fish-audio-voice-ids/6ab4c6b0f37f4243a99046478647be94.mp3' },
+  { id: '7266e2af50a14627accb09c7e868b4f2', name: "Jil Valentine", file: 'fish-audio-voice-ids/7266e2af50a14627accb09c7e868b4f2.mp3' },
+  { id: 'ede3783c7f4546168460165bee4711ea', name: "Latino Baddie Fish", file: 'fish-audio-voice-ids/ede3783c7f4546168460165bee4711ea.mp3' },
+  { id: '9b0338d549914b28b652600e511869ab', name: "Lesley Mlbb", file: 'fish-audio-voice-ids/9b0338d549914b28b652600e511869ab.mp3' },
+  { id: '6fc29a93c3e64998a3e858b251f489e3', name: "Manticka Fishaudio", file: 'fish-audio-voice-ids/6fc29a93c3e64998a3e858b251f489e3.mp3' },
+  { id: '2f0b96b75c4246299e0e31d710de06a2', name: "Mature Mommy Big Fish", file: 'fish-audio-voice-ids/2f0b96b75c4246299e0e31d710de06a2.mp3' },
+  { id: '95ae31e706194f69b2d77610d3f86ee0', name: "Mature Professional Calm", file: 'fish-audio-voice-ids/95ae31e706194f69b2d77610d3f86ee0.mp3' },
+  { id: 'fb43143e46f44cc6ad7d06230215bab6', name: "Megan Fishaudio", file: 'fish-audio-voice-ids/fb43143e46f44cc6ad7d06230215bab6.mp3' },
+  { id: '3c5505311f354dabb3d9f18af899c76a', name: "Mommy Fishaudio", file: 'fish-audio-voice-ids/3c5505311f354dabb3d9f18af899c76a.mp3' },
+  { id: '8263797838e94a1595f00a8813742748', name: "Reze Japanese Fish Audio 2.1pro", file: 'fish-audio-voice-ids/8263797838e94a1595f00a8813742748.mp3' },
+  { id: '43506ef627324eafb7051b5022741ff1', name: "Sareh Floren Professional Mature", file: 'fish-audio-voice-ids/43506ef627324eafb7051b5022741ff1.mp3' },
+  { id: '30444571db7147f589927c9a57b4ab3a', name: "Satsuke", file: 'fish-audio-voice-ids/30444571db7147f589927c9a57b4ab3a.mp3' },
+  { id: '64f2b3a172d74a3bbc876d4ad9ad2f1f', name: "Soft Calm Mommy Fish", file: 'fish-audio-voice-ids/64f2b3a172d74a3bbc876d4ad9ad2f1f.mp3' },
+  { id: '8e79322f8c064a9c965408f140c26fee', name: "Tifa Lockhart Young Sexy", file: 'fish-audio-voice-ids/8e79322f8c064a9c965408f140c26fee.mp3' },
+  { id: 'd1ce019f4c1a41669700705a5d17a365', name: "Tsunade Naruto Fish", file: 'fish-audio-voice-ids/d1ce019f4c1a41669700705a5d17a365.mp3' },
+  { id: '15021244e1ec4a18816131547645e791', name: "Vendetta Blcktribal Strong Women", file: 'fish-audio-voice-ids/15021244e1ec4a18816131547645e791.mp3' },
+  { id: '8e026fdfb815430bbda8e2f151d8d1af', name: "Young Cheerful Accent", file: 'fish-audio-voice-ids/8e026fdfb815430bbda8e2f151d8d1af.mp3' },
+  { id: '9eda84ac4d3a4bab905d606656a2468c', name: "Zetian Calm Mommy", file: 'fish-audio-voice-ids/9eda84ac4d3a4bab905d606656a2468c.mp3' },
+];
