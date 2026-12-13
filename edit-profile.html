@@ -78,11 +78,26 @@
     .btn-primary {
       background: #FFFFFF;
       color: #000000;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
     }
     .btn-primary:disabled {
       background: rgba(255, 255, 255, 0.4);
       color: rgba(0, 0, 0, 0.5);
     }
+    .spinner {
+      width: 1.05rem;
+      height: 1.05rem;
+      border: 2.5px solid rgba(0, 0, 0, 0.2);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .row-btn {
       transition: background 0.2s ease, transform 0.1s ease;
     }
@@ -107,8 +122,8 @@
 <!-- END: Header -->
 <!-- BEGIN: Avatar Preview -->
 <section data-reveal class="flex flex-col items-center mb-8">
-<img class="w-24 h-24 rounded-full bg-gray-700 object-cover mb-1 hidden" id="avatar-icon" alt="Profile icon">
-<div class="w-24 h-24 rounded-full bg-gray-700 flex items-center justify-center text-4xl mb-1" id="avatar-preview">🤪</div>
+<img class="w-24 h-24 rounded-full bg-gray-700 object-cover mb-1" id="avatar-icon" alt="Profile icon" src="Assets/profile-icons/usericon1.png">
+<div class="w-24 h-24 rounded-full bg-gray-700 flex items-center justify-center text-4xl mb-1 hidden" id="avatar-preview"></div>
 <p class="text-blush-subtext text-sm" id="email-hint">Signed in</p>
 </section>
 <!-- END: Avatar Preview -->
@@ -124,7 +139,7 @@
 <p class="text-blush-subtext text-xs px-2 mt-2" id="age-hint">Your age must be 18 or older.</p>
 </div>
 <div>
-<label class="text-blush-subtext text-xs font-semibold uppercase tracking-wider px-2 mb-2 block">Profile icon</label>
+<label class="text-blush-subtext text-xs font-semibold uppercase tracking-wider px-2 mb-4 block">Profile icon</label>
 <div class="flex items-center justify-between gap-3 px-1" id="icon-picker"></div>
 </div>
 </section>
@@ -159,53 +174,61 @@ Save changes
   var iconPicker = document.getElementById('icon-picker');
 
   var ICON_BASE = 'Assets/profile-icons/';
-  var ICON_NAMES = ['usericon1', 'usericon2', 'usericon3', 'usericon4', 'usericon5'];
-  var loaded = { name: '', age: null, icon: null };
-  var selectedIcon = null;
+  var ICON_IDS = [1, 2, 3, 4, 5];
+  var loaded = { name: '', age: null, icon: 1 };
+  var selectedIcon = 1;
   // True only when the visitor taps an icon themselves — the icon pre-selected
   // on load must not count as a change.
   var userPickedIcon = false;
   var saving = false;
 
-  function iconUrl(name) { return ICON_BASE + name + '.png'; }
+  function iconUrl(id) { return ICON_BASE + 'usericon' + id + '.png'; }
+
+  // Avatars are stored as an id 1..5 (default 1). Legacy rows may still hold
+  // strings like 'usericon3', so accept both shapes everywhere.
+  function normalizeIcon(value) {
+    if (value == null) return 1;
+    var m = String(value).trim().match(/^(?:usericon)?([1-5])$/);
+    return m ? Number(m[1]) : 1;
+  }
 
   // Build the five-icon picker; tapping one selects it (ring highlight).
   function buildIconPicker(current) {
     if (!iconPicker) return;
     iconPicker.innerHTML = '';
-    ICON_NAMES.forEach(function (name) {
+    ICON_IDS.forEach(function (id) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.setAttribute('aria-label', 'Choose ' + name);
+      btn.setAttribute('aria-label', 'Choose avatar ' + id);
       btn.className = 'w-14 h-14 rounded-full overflow-hidden transition-all duration-150';
       btn.style.border = '2px solid rgba(255,255,255,0.15)';
-      btn.dataset.icon = name;
+      btn.dataset.icon = String(id);
       var img = document.createElement('img');
-      img.src = iconUrl(name);
-      img.alt = name;
+      img.src = iconUrl(id);
+      img.alt = 'Avatar ' + id;
       img.className = 'w-full h-full object-cover';
       btn.appendChild(img);
-      btn.addEventListener('click', function () { userPickedIcon = true; selectIcon(name); });
+      btn.addEventListener('click', function () { userPickedIcon = true; selectIcon(id); });
       iconPicker.appendChild(btn);
     });
-    selectIcon(current || loaded.icon || ICON_NAMES[0]);
+    selectIcon(normalizeIcon(current || loaded.icon));
   }
 
-  function selectIcon(name) {
-    selectedIcon = name;
+  function selectIcon(id) {
+    selectedIcon = normalizeIcon(id);
     if (!iconPicker) return;
     iconPicker.querySelectorAll('button').forEach(function (b) {
-      var on = b.dataset.icon === name;
+      var on = b.dataset.icon === String(selectedIcon);
       b.style.border = on ? '3px solid #FF4D6D' : '2px solid rgba(255,255,255,0.15)';
       b.style.transform = on ? 'scale(1.08)' : 'none';
     });
     refreshSave();
   }
 
-  function applyIconToPreview(name) {
-    if (!name) return;
+  function applyIconToPreview(id) {
+    var src = iconUrl(normalizeIcon(id));
     if (avatarIcon) {
-      avatarIcon.src = iconUrl(name);
+      avatarIcon.src = src;
       avatarIcon.classList.remove('hidden');
     }
     if (avatar) avatar.classList.add('hidden');
@@ -245,20 +268,6 @@ Save changes
     saveBtn.disabled = saving || ageInvalid || !(nameChanged || ageChanged || iconPicked);
   }
 
-  function avatarColorFor(seed) {
-    var palette = ['#FF5A36', '#BD0183', '#C5861C', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6'];
-    var h = 0;
-    for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-    return palette[h % palette.length];
-  }
-
-  function applyAvatar(name) {
-    if (!avatar) return;
-    avatar.textContent = (name || 'U').trim().charAt(0).toUpperCase();
-    avatar.style.backgroundColor = avatarColorFor(name || 'U');
-    avatar.style.color = '#fff';
-  }
-
   nameInput.addEventListener('input', refreshSave);
   ageInput.addEventListener('input', refreshSave);
 
@@ -278,23 +287,18 @@ Save changes
     displayName: user.displayName || '',
   }).then(function (res) {
     var p = res && res.profile;
-    if (!p) { buildIconPicker(null); return; }
+    if (!p) { applyIconToPreview(1); buildIconPicker(1); return; }
     loaded.name = p.display_name || user.displayName || '';
     loaded.age = p.declared_age != null ? p.declared_age : null;
-    loaded.icon = p.profile_icon || null;
+    loaded.icon = normalizeIcon(p.profile_icon);
     nameInput.value = loaded.name;
     if (loaded.age != null) ageInput.value = loaded.age;
-    if (loaded.icon) {
-      applyIconToPreview(loaded.icon);
-      buildIconPicker(loaded.icon);
-    } else {
-      buildIconPicker(null);
-    }
-    applyAvatar(loaded.name || (user.displayName || ''));
+    applyIconToPreview(loaded.icon);
+    buildIconPicker(loaded.icon);
     refreshSave();
   }).catch(function () {
-    applyAvatar(user.displayName || '');
-    buildIconPicker(null);
+    applyIconToPreview(1);
+    buildIconPicker(1);
   });
 
   saveBtn.addEventListener('click', function () {
@@ -308,12 +312,12 @@ Save changes
 
     saving = true;
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Saving…';
+    saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Saving…';
 
     YoursAPI.updateProfile(user.id, {
       displayName: nameInput.value.trim().length ? nameInput.value.trim() : loaded.name,
       declaredAge: ageValue != null && ageValue !== '' ? ageValue : undefined,
-      profileIcon: selectedIcon || undefined,
+      profileIcon: selectedIcon != null ? selectedIcon : undefined,
     }).then(function (res) {
       if (res && res.success === false) throw new Error(res.error || 'Could not save changes.');
       var p = res && res.profile;
@@ -322,7 +326,7 @@ Save changes
       var verified = !p || (
         (p.display_name == null || String(p.display_name) === wantedName) &&
         (ageValue == null || p.declared_age == null || String(p.declared_age) === String(ageValue)) &&
-        (selectedIcon == null || p.profile_icon == null || String(p.profile_icon) === String(selectedIcon))
+        (selectedIcon == null || p.profile_icon == null || normalizeIcon(p.profile_icon) === normalizeIcon(selectedIcon))
       );
       if (!verified) throw new Error('Save could not be verified — please try again.');
       // No toast: reload so the page shows the persisted values fresh from the DB.

@@ -403,11 +403,11 @@ Delete account
   }
 
   // ---- Profile row: render the signed-in user's name + in-app profile icon ----
-  function avatarColorFor(seed) {
-    var palette = ['#FF5A36', '#BD0183', '#C5861C', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6'];
-    var h = 0;
-    for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-    return palette[h % palette.length];
+  // Avatars are stored as ids 1..5 (default 1); legacy rows may hold 'usericon3'.
+  function normalizeIcon(value) {
+    if (value == null) return 1;
+    var m = String(value).trim().match(/^(?:usericon)?([1-5])$/);
+    return m ? Number(m[1]) : 1;
   }
   function applyProfile(p) {
     if (!p) return;
@@ -416,18 +416,12 @@ Delete account
     var fbEl = document.getElementById('settings-avatar-fallback');
     var name = p.displayName && String(p.displayName).trim() ? String(p.displayName).trim() : '';
     if (name && nameEl) nameEl.textContent = name;
-    var icon = p.profileIcon || p.profile_icon || null;
-    if (icon && /^usericon[1-5]$/.test(String(icon)) && imgEl) {
-      imgEl.src = 'Assets/profile-icons/' + encodeURIComponent(String(icon)) + '.png';
+    var iconId = normalizeIcon(p.profileIcon != null ? p.profileIcon : p.profile_icon);
+    if (imgEl) {
+      imgEl.src = 'Assets/profile-icons/usericon' + iconId + '.png';
       imgEl.classList.remove('hidden');
-      if (fbEl) fbEl.classList.add('hidden');
-    } else if (fbEl && name) {
-      if (imgEl) imgEl.classList.add('hidden');
-      fbEl.textContent = name.charAt(0).toUpperCase();
-      fbEl.style.color = '#ffffff';
-      if (fbEl.parentElement) fbEl.parentElement.style.backgroundColor = avatarColorFor(name);
-      fbEl.classList.remove('hidden');
     }
+    if (fbEl) fbEl.classList.add('hidden');
   }
   function loadProfile() {
     var meta = null;

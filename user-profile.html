@@ -230,16 +230,16 @@
       return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s || '');
     }
 
-    // Deterministic background colour for the letter avatar.
-    function avatarColorFor(seed) {
-      var palette = ['#FF5A36', '#BD0183', '#C5861C', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6'];
-      var h = 0;
-      for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-      return palette[h % palette.length];
+    // Deterministic background colour helper is no longer needed: the avatar is
+    // always one of the five profile icons (id 1..5, default 1).
+    function normalizeIcon(value) {
+      if (value == null) return 1;
+      var m = String(value).trim().match(/^(?:usericon)?([1-5])$/);
+      return m ? Number(m[1]) : 1;
     }
 
-    // The profile picture: the user's assigned profile icon from
-    // /assets/profile-icons when set, else a letter avatar fallback.
+    // The profile picture: the user's assigned profile icon (id 1..5) from
+    // Assets/profile-icons. Never a letter from the email or display name.
     function applyProfile(profileName, profileIcon) {
       var candidates = [profileName, user && user.displayName];
       var name = '';
@@ -256,19 +256,11 @@
       }
 
       if (avatarEl) {
-        if (profileIcon && /^usericon[1-5]$/.test(String(profileIcon))) {
-          avatarEl.innerHTML = '';
-          avatarEl.style.backgroundColor = 'transparent';
-          avatarEl.innerHTML = '<img src="Assets/profile-icons/' + encodeURIComponent(String(profileIcon)) + '.png" alt="' + name + ' icon" class="w-full h-full object-cover">';
-        } else {
-          avatarEl.innerHTML = '';
-          avatarEl.style.backgroundImage = '';
-          avatarEl.style.backgroundSize = '';
-          avatarEl.style.backgroundPosition = '';
-          avatarEl.style.backgroundColor = avatarColorFor(name);
-          avatarEl.style.color = '#ffffff';
-          avatarEl.textContent = name.trim().charAt(0).toUpperCase() || 'U';
-        }
+        var iconId = normalizeIcon(profileIcon);
+        avatarEl.innerHTML = '';
+        avatarEl.style.backgroundColor = 'transparent';
+        avatarEl.style.color = '';
+        avatarEl.innerHTML = '<img src="Assets/profile-icons/usericon' + iconId + '.png" alt="' + name + ' icon" class="w-full h-full object-cover">';
       }
     }
 
