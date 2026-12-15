@@ -251,6 +251,9 @@
             18%  { transform: translate(-50%, -50%) scale(1.25); opacity: 1; }
             100% { transform: translate(-50%, calc(-50% - var(--dy))) scale(1); opacity: 0; }
         }
+        /* Multi-character feed name: a persona ("name, age") never splits,
+           and the text may wrap once after the "&" separator. */
+        #feed-name .persona-chunk { white-space: nowrap; }
     </style>
 </head>
 <body class="app-page">
@@ -514,11 +517,11 @@
       var isLiked = !!likedCharacterIds[c.id];
       var likesText = formatLikesCount(c.likes_count);
 
-      var displayName = window.CharacterDisplay
-        ? window.CharacterDisplay.label(c)
-        : ((c.name || '') + (c.age != null ? ', ' + c.age : ''));
+      var displayNameHtml = window.CharacterDisplay
+        ? window.CharacterDisplay.labelHtml(c)
+        : escHtml((c.name || '') + (c.age != null ? ', ' + c.age : ''));
       profileEl.innerHTML =
-        '<div class="mb-4"><h1 id="feed-name" class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md">' + escHtml(displayName) + '</h1>' +
+        '<div class="mb-4"><h1 id="feed-name" class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md">' + displayNameHtml + '</h1>' +
         '<p id="feed-about-text" class="text-white/90 text-sm leading-snug drop-shadow-sm px-1 mt-1">' + aboutHtml + '</p></div>' +
         '<div class="flex items-center space-x-4">' +
         '<img alt="' + escHtml(c.name) + ' Avatar" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src="' + escHtml(c.circular_profile_image_url) + '">' +

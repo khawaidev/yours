@@ -34,6 +34,23 @@
     return personaList(c).map(personaLabel).join(' & ');
   }
 
+  function escHtml(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+    });
+  }
+
+  // Same as label(), but each "name, age" pair is wrapped so it can only
+  // break between personas (never between a name and its age).
+  function labelHtml(c) {
+    var list = personaList(c);
+    return list.map(function (p, i) {
+      var chunk = '<span class="persona-chunk">' + escHtml(personaLabel(p)) + '</span>';
+      if (i === list.length - 1) return chunk;
+      return chunk + ' <span class="persona-join">&amp;</span> ';
+    }).join('');
+  }
+
   function names(c) {
     return personaList(c).map(function (p) { return p.name; }).join(', ');
   }
@@ -76,6 +93,7 @@
   global.CharacterDisplay = {
     personas: personaList,
     label: label,
+    labelHtml: labelHtml,
     names: names,
     truncate: truncate,
     namesTruncated: namesTruncated,

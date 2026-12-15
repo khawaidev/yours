@@ -110,6 +110,75 @@
   .filter-row::-webkit-scrollbar {
     display: none;
   }
+
+  /* ---- Create Character wizard ---- */
+  .cc-modal { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; }
+  .cc-modal.open { display: flex; }
+  .cc-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .cc-sheet { position: relative; z-index: 1; width: 80vw; height: 80vh; background: #1a1a1a; border: 1px solid rgba(255,255,255,.12); border-radius: 26px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
+  .cc-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .cc-icon-btn { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; border: 0; background: rgba(255,255,255,.06); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
+  .cc-icon-btn:active { transform: scale(.94); }
+  .cc-progress { flex: 1 1 auto; display: flex; gap: 5px; }
+  .cc-progress span { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); transition: background .25s; }
+  .cc-progress span.on { background: #fff; }
+  .cc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 14px 18px; -webkit-overflow-scrolling: touch; }
+  .cc-foot { flex: 0 0 auto; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,.06); }
+  .cc-continue { width: 100%; padding: 13px 16px; border-radius: 999px; border: 0; background: #fff; color: #000; font-weight: 700; font-size: 15px; cursor: pointer; transition: opacity .2s, transform .1s; }
+  .cc-continue:disabled { opacity: .35; cursor: default; }
+  .cc-continue:not(:disabled):active { transform: scale(.98); }
+  .cc-title { font-size: 19px; font-weight: 800; color: #fff; margin: 2px 0 12px; }
+  .cc-subtitle { font-size: 14px; font-weight: 700; color: #fff; margin: 16px 0 8px; }
+  .cc-label { display: block; font-size: 11px; color: rgba(255,255,255,.6); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .08em; }
+  .cc-input, .cc-textarea { width: 100%; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 11px 12px; color: #fff; font-size: 14px; outline: none; }
+  .cc-textarea { min-height: 92px; resize: vertical; }
+  .cc-input:focus, .cc-textarea:focus { border-color: rgba(255,255,255,.45); }
+  .cc-input::placeholder, .cc-textarea::placeholder { color: rgba(255,255,255,.35); }
+
+  .cc-deck-viewport { position: relative; overflow: hidden; border-radius: 20px; height: 46vh; max-height: 380px; touch-action: pan-y; }
+  .cc-deck-track { display: flex; height: 100%; will-change: transform; }
+  .cc-slide { position: relative; flex: 0 0 100%; height: 100%; padding: 0; border: 0; background: #242424; overflow: hidden; cursor: pointer; }
+  .cc-slide-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cc-slide-mask { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.85) 0%, rgba(0,0,0,.28) 32%, rgba(0,0,0,0) 55%); pointer-events: none; }
+  .cc-slide-label { position: absolute; left: 16px; right: 16px; bottom: 14px; color: #fff; font-weight: 800; font-size: 20px; text-align: left; }
+  .cc-dots { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+  .cc-dots button { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.25); }
+  .cc-dots button.on { width: 16px; border-radius: 3px; background: #fff; }
+
+  .cc-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .cc-row::-webkit-scrollbar { display: none; }
+  .cc-tall { position: relative; flex: 0 0 auto; width: 96px; height: 136px; padding: 0; border-radius: 18px; overflow: hidden; border: 2px solid transparent; background: #242424; scroll-snap-align: center; cursor: pointer; }
+  .cc-tall.selected { border-color: #fff; }
+  .cc-tall img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cc-card-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 5px 6px; font-size: 11px; font-weight: 700; text-align: center; color: #fff; background: linear-gradient(to top, rgba(0,0,0,.85), transparent); pointer-events: none; }
+  .cc-square { position: relative; flex: 0 0 auto; width: 68px; height: 68px; padding: 0; border-radius: 16px; overflow: hidden; border: 2px solid transparent; background: #242424; scroll-snap-align: center; cursor: pointer; }
+  .cc-square.selected { border-color: #fff; }
+  .cc-square-fill { position: absolute; inset: 0; }
+  .cc-square .cc-card-label { font-size: 9px; padding: 12px 2px 3px; }
+  .cc-square.custom .cc-square-fill { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+
+  .cc-split { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+  .cc-split > section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .cc-split .cc-title { margin-bottom: 6px; font-size: 15px; }
+  .cc-split .cc-row { flex: 1 1 auto; min-height: 0; align-items: center; }
+  .cc-split .cc-tall { height: 100%; max-height: 150px; width: 88px; }
+
+  .cc-age-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .cc-age-row::-webkit-scrollbar { display: none; }
+  .cc-age { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #fff; font-weight: 700; scroll-snap-align: center; cursor: pointer; }
+  .cc-age.selected { background: #fff; color: #000; border-color: #fff; }
+
+  .cc-vis-row { display: flex; gap: 8px; }
+  .cc-vis { flex: 1; padding: 9px 4px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .cc-vis.selected { background: #fff; color: #000; border-color: #fff; }
+  .cc-hint { margin-top: 8px; font-size: 12px; color: rgba(255,255,255,.55); }
+
+  .cc-wheel-wrap { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
+  .cc-wheel { width: 150px; height: 150px; touch-action: none; }
+  .cc-wheel-meta { display: flex; flex-direction: column; gap: 8px; }
+  .cc-wheel-swatch { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: #000; }
+  .cc-wheel-hex { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: #fff; }
+  .cc-wheel-tip { font-size: 11px; color: rgba(255,255,255,.45); }
 </style>
 <link rel="canonical" href="https://khawaidev.github.io/yours/Discover.html">
 <meta property="og:type" content="website">
@@ -298,33 +367,29 @@
 </nav>
 <!-- END: Bottom Navigation -->
 
-<!-- Coming soon popup -->
-<div id="coming-soon-modal" style="position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;">
-  <div id="coming-soon-backdrop" style="position:absolute;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);"></div>
-  <div class="relative bg-[#1a1a1a] border border-white/10 rounded-[24px] p-8 text-center mx-6" style="width:min(90vw,320px);">
-    <h3 class="text-xl font-bold text-white mb-2">Coming soon!</h3>
-    <p class="text-sm text-gray-400 leading-relaxed mb-6">This feature is not available yet.</p>
-    <button class="w-full bg-white text-black font-semibold py-3 rounded-full active:scale-95 transition-transform" id="coming-soon-ok" type="button">Got it</button>
-  </div>
+<!-- Create Character wizard -->
+<div id="create-character-modal" class="cc-modal" aria-hidden="true">
+  <div class="cc-backdrop" data-cc-close></div>
+  <section class="cc-sheet" role="dialog" aria-modal="true" aria-label="Create character">
+    <header class="cc-head">
+      <button class="cc-icon-btn" id="cc-back" type="button" aria-label="Back"><i class="fa-solid fa-chevron-left"></i></button>
+      <div class="cc-progress" id="cc-progress"></div>
+      <button class="cc-icon-btn" id="cc-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+    <div class="cc-body" id="cc-body"></div>
+    <footer class="cc-foot">
+      <button class="cc-continue" id="cc-continue" type="button">Continue</button>
+    </footer>
+  </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/api-client.js"></script>
 <script src="js/desktop-shell.js"></script>
+<script src="js/create-character.js"></script>
 <script>
 (function () {
   var API = window.YoursAPI;
-
-  // ---- Coming soon (Create) modal ----
-  var createBtn = document.getElementById('create-btn');
-  var comingSoonModal = document.getElementById('coming-soon-modal');
-  var comingSoonBackdrop = document.getElementById('coming-soon-backdrop');
-  var comingSoonOk = document.getElementById('coming-soon-ok');
-  if (createBtn && comingSoonModal) {
-    createBtn.addEventListener('click', function () { comingSoonModal.style.display = 'flex'; });
-    comingSoonOk.addEventListener('click', function () { comingSoonModal.style.display = 'none'; });
-    comingSoonBackdrop.addEventListener('click', function () { comingSoonModal.style.display = 'none'; });
-  }
 
   // ---- Helpers ----
   function esc(s) {
