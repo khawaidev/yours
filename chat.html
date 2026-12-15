@@ -322,6 +322,7 @@
 <script src="js/api-client.js"></script>
 <script src="js/chat-engine.js"></script>
 <script src="js/desktop-shell.js"></script>
+<script src="js/character-display.js"></script>
 <script>
 (function () {
   // Same project config as auth.html / feed.html
@@ -452,7 +453,7 @@
       row.innerHTML =
         '<button class="relative shrink-0 rounded-full p-[2.5px] bg-gradient-to-r from-[#ff7e5f] to-[#ff4d6d] active:scale-95 transition-transform" data-avatar-btn="1" type="button"><span class="block bg-[#131313] rounded-full p-[2.5px]"><img class="w-[56px] h-[56px] rounded-full object-cover" alt="' + (c.name || '') + ' avatar" src="' + (c.circular_profile_image_url || '') + '"></span></button>' +
         '<div class="flex-1 min-w-0" data-msg-btn="1"><div class="flex justify-between items-baseline mb-1">' +
-        '<h3 class="font-label-md text-label-md text-white truncate pr-2">' + (c.name || 'Unknown') + '</h3>' +
+        '<h3 class="font-label-md text-label-md text-white truncate pr-2">' + esc(displayName(c)) + '</h3>' +
         '<span class="font-label-sm text-label-sm text-white/40 shrink-0">' + timeAgo(ts) + '</span></div>' +
         '<p class="font-body-md text-body-md text-white/70 truncate">' + subHtml + '</p></div>';
       row.addEventListener('click', function (e) {
@@ -478,6 +479,12 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
     });
+  }
+
+  // Chat rows show names only, capped at 20 characters (multi: "Mina, Lina...").
+  function displayName(c) {
+    if (window.CharacterDisplay) return window.CharacterDisplay.namesTruncated(c, 20);
+    return (c && c.name) || 'Unknown';
   }
 
   var allCharsCache = null;
@@ -511,7 +518,7 @@
     chars.forEach(function (c) {
       var row = document.createElement('div');
       row.className = 'chat-row flex items-center gap-3 py-3 px-2 rounded-2xl hover:bg-surface-container transition-colors cursor-pointer relative';
-      var nameAge = (c.name || 'Unknown') + (c.age ? ', ' + c.age : '');
+      var nameAge = displayName(c);
       var sub = (c.about || c.description || c.personality || '').replace(/\s+/g, ' ').trim() || 'Tap to start a chat';
       var img = avatarImage(c);
       row.innerHTML =
@@ -581,7 +588,7 @@
         try {
           var res = await supabase
             .from('characters')
-            .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+            .select('id,name,age,multi,multi_characters,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
             .in('id', ids);
           (res.data || []).forEach(function (c) { charsById[c.id] = c; });
         } catch (e) { /* offline: rows without a character are skipped */ }

@@ -508,6 +508,7 @@
 <script src="js/local-store.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/media-viewer.js"></script>
+<script src="js/character-display.js"></script>
 <script>
   (function () {
     // Same project config as auth.html / feed.html
@@ -587,9 +588,13 @@
 
     function apply(c) {
       if (!c) return;
-      var name = c.name || 'Unknown';
-      if (nameEl && nameEl.firstChild) nameEl.firstChild.textContent = (c.name ? c.name : 'Unknown') + ', ';
-      if (headerAgeEl) headerAgeEl.textContent = c.age != null ? c.age : '';
+      var displayName = window.CharacterDisplay
+        ? window.CharacterDisplay.label(c)
+        : ((c.name || 'Unknown') + (c.age != null ? ', ' + c.age : ''));
+      if (nameEl) {
+        nameEl.textContent = displayName || 'Unknown';
+        if (window.CharacterDisplay) window.CharacterDisplay.fitMultiLineName(nameEl, 2);
+      }
       document.title = (c.name || 'Character') + "'s Profile";
       if (bioEl) bioEl.textContent = c.about || 'No bio yet.';
       // Age classifier: under 30 is young, 30 and above is mature.
@@ -667,7 +672,7 @@
         // call pages are partial ({id,name,avatar}) and miss bio/age/gender.
         supabase
           .from('characters')
-          .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+          .select('id,name,age,multi,multi_characters,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
           .eq('id', id)
           .maybeSingle()
           .then(function (res) {
@@ -698,7 +703,7 @@
       } else {
         supabase
           .from('characters')
-          .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+          .select('id,name,age,multi,multi_characters,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
           .eq('is_active', true)
           .order('created_at', { ascending: true })
           .limit(1)

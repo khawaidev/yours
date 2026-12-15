@@ -387,6 +387,7 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/api-client.js"></script>
+<script src="js/character-display.js"></script>
 <script>
   (function () {
     // Same project config as auth.html
@@ -513,8 +514,11 @@
       var isLiked = !!likedCharacterIds[c.id];
       var likesText = formatLikesCount(c.likes_count);
 
+      var displayName = window.CharacterDisplay
+        ? window.CharacterDisplay.label(c)
+        : ((c.name || '') + (c.age != null ? ', ' + c.age : ''));
       profileEl.innerHTML =
-        '<div class="mb-4"><h1 class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md">' + escHtml(c.name) + ', ' + escHtml(c.age) + '</h1>' +
+        '<div class="mb-4"><h1 id="feed-name" class="text-white text-3xl font-extrabold shadow-sm drop-shadow-md">' + escHtml(displayName) + '</h1>' +
         '<p id="feed-about-text" class="text-white/90 text-sm leading-snug drop-shadow-sm px-1 mt-1">' + aboutHtml + '</p></div>' +
         '<div class="flex items-center space-x-4">' +
         '<img alt="' + escHtml(c.name) + ' Avatar" class="w-16 h-16 rounded-full border-2 border-white/20 shadow-lg object-cover" id="feed-avatar" src="' + escHtml(c.circular_profile_image_url) + '">' +
@@ -528,6 +532,9 @@
         '<span id="feed-love-count" class="absolute inset-0 flex items-center justify-center text-[9.5px] font-extrabold tracking-tight leading-none text-[#e11d48] pointer-events-none select-none -mt-0.5">' + escHtml(likesText) + '</span>' +
         '</span></button></div></div>';
 
+      if (window.CharacterDisplay) {
+        window.CharacterDisplay.fitMultiLineName(document.getElementById('feed-name'), 2);
+      }
       wire();
     }
 
@@ -711,7 +718,7 @@
       if (!chars) {
         var { data: sbChars } = await supabase
           .from('characters')
-          .select('id,name,age,about,first_message,gender,personality,message_style,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+          .select('id,name,age,multi,multi_characters,about,first_message,gender,personality,message_style,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
           .eq('is_active', true);
         chars = sbChars;
       }

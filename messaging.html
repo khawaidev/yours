@@ -799,6 +799,7 @@
 <script src="js/chat-engine.js"></script>
 <script src="js/migrate.js"></script>
 <script src="js/desktop-shell.js"></script>
+<script src="js/character-display.js"></script>
 <script>
 (function () {
   var chatArea = document.getElementById('chat-area');
@@ -898,6 +899,8 @@
     if (!c) return;
     CHARACTER.id = c.id || CHARACTER.id || null;
     CHARACTER.name = c.name || CHARACTER.name;
+    if (c.multi != null) CHARACTER.multi = c.multi;
+    if (c.multi_characters != null) CHARACTER.multi_characters = c.multi_characters;
     if (c.first_message != null) CHARACTER.first_message = c.first_message;
     // Keep every field the call page needs to rebuild the backdrop/avatar
     // after returning from a call (the sessionStorage snapshot is rebuilt
@@ -905,7 +908,13 @@
     CHARACTER.avatar = c.circular_profile_image_url || c.avatar || CHARACTER.avatar;
     CHARACTER.circular_profile_image_url = c.circular_profile_image_url || c.avatar || CHARACTER.circular_profile_image_url || null;
     if (c.character_feeds) CHARACTER.character_feeds = c.character_feeds;
-    if (profileHeader) profileHeader.textContent = CHARACTER.name;
+    if (profileHeader) {
+      // Messaging interface: names are capped at 13 characters
+      // (multi: "Mina, Lina...").
+      profileHeader.textContent = window.CharacterDisplay
+        ? window.CharacterDisplay.namesTruncated(CHARACTER, 13)
+        : CHARACTER.name;
+    }
     if (avatarImg) { avatarImg.src = CHARACTER.avatar; avatarImg.alt = CHARACTER.name + ' Profile'; avatarImg.setAttribute('aria-label', 'Open ' + CHARACTER.name + "'s profile"); }
     var regenDesc = document.getElementById('reset-chat-desc');
     if (regenDesc) regenDesc.textContent = 'This will clear the chat and start a completely new conversation with ' + CHARACTER.name + '.';
@@ -2425,7 +2434,7 @@
     // Fallback: first active character, so the page never shows an empty shell.
     supabase
       .from('characters')
-      .select('id,name,age,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
+      .select('id,name,age,multi,multi_characters,about,first_message,gender,personality,art_style,voice_id,circular_profile_image_url,character_feeds(media_url,media_type)')
       .eq('is_active', true)
       .order('created_at', { ascending: true })
       .limit(1)

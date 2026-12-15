@@ -13,8 +13,8 @@
      every upload a new filename, so URLs are effectively immutable).
    - Supabase API traffic is never cached.
 */
-var CACHE = 'yours-v30';
-var RUNTIME = 'yours-runtime-v30';
+var CACHE = 'yours-v31';
+var RUNTIME = 'yours-runtime-v31';
 
 var PRECACHE = [
   './',
@@ -34,6 +34,7 @@ var PRECACHE = [
   'css/app.css',
   'css/onboarding.css',
   'js/api-client.js',
+  'js/character-display.js',
   'js/upgrade-chip.js',
   'js/onboarding.js',
   'js/desktop-shell.js',
